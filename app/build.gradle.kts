@@ -1,38 +1,42 @@
-plugins {
-    alias(libs.plugins.android.application)
-}
-
 android {
-    // Replace these with the values already used by your app.
-    namespace = "YOUR.APP.NAMESPACE"
-    compileSdk = YOUR_COMPILE_SDK
+    namespace = "online.silentbot.silentbrowser"
+    compileSdk = 35
 
     defaultConfig {
-        applicationId = "YOUR.APP.ID"
-        minSdk = YOUR_MIN_SDK
-        targetSdk = YOUR_TARGET_SDK
-        versionCode = YOUR_VERSION_CODE
-        versionName = "YOUR_VERSION_NAME"
+        applicationId = "online.silentbot.silentbrowser"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file(
-                System.getenv("ANDROID_KEYSTORE_PATH") ?: "release.keystore"
-            )
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                ?: error("ANDROID_KEYSTORE_PASSWORD is required")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                ?: error("ANDROID_KEY_ALIAS is required")
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-                ?: error("ANDROID_KEY_PASSWORD is required")
+            val keystoreFile = file("release-keystore.jks")
+            if (keystoreFile.exists() && !System.getenv("KEYSTORE_PASSWORD").isNullOrEmpty()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile != null) {
+                releaseSigning
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
