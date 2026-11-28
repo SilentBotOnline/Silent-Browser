@@ -1,0 +1,1 @@
+jarsigner -verify -verbose -certs app-release.aab
