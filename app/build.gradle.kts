@@ -1,3 +1,7 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
 android {
     namespace = "online.silentbot.silentbrowser"
     compileSdk = 35
