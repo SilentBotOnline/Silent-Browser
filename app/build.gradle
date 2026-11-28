@@ -1,3 +1,8 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
 android {
     namespace "online.silentbot.silentbrowser"
     compileSdk 35
@@ -28,7 +33,6 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
-            // Sign with release keystore if decoded in CI, otherwise fall back to debug signing
             if (signingConfigs.release.storeFile != null) {
                 signingConfig signingConfigs.release
             } else {
