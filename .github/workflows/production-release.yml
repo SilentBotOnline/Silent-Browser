@@ -1,0 +1,158 @@
+name: Production Release (Web, Desktop & Android)
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20'
+  JAVA_VERSION: '17'
+  # Change this to 'android' if your settings.gradle lives inside an android/ subfolder
+  GRADLE_ROOT: '.'
+
+jobs:
+  # 1. Dependency Submission & Gradle Validation (Fixes the root directory check)
+  gradle-validation:
+    name: Validate Gradle & Submit Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Verify Gradle project structure
+        working-directory: ${{ env.GRADLE_ROOT }}
+        run: |
+          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
+            echo "::error::No settings.gradle found in GRADLE_ROOT (${{ env.GRADLE_ROOT }}). Update GRADLE_ROOT in the workflow."
+            exit 1
+          fi
+          chmod +x gradlew
+          ./gradlew projects --no-daemon
+
+      - name: Submit Gradle dependency graph
+        uses: gradle/actions/dependency-submission@v4
+        with:
+          gradle-root-directory: ${{ env.GRADLE_ROOT }}
+
+  # 2. Build Web Portal & Desktop App
+  build-web-desktop:
+    name: Build Web & Desktop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Web production bundle
+        run: npm run build
+
+      - name: Package Desktop application
+        run: |
+          if npm run | grep -q "build:desktop"; then
+            npm run build:desktop
+          elif [ -d "desktop" ]; then
+            cd desktop && npm ci && npm run build
+          else
+            echo "No separate desktop build script detected; skipping desktop packaging."
+          fi
+
+      - name: Upload Web & Desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-and-desktop-dist
+          path: |
+            dist/
+            build/
+            public/
+            desktop/dist/
+            release/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # 3. Build Signed Android Release APK & AAB
+  build-android:
+    name: Build Android APK & AAB
+    needs: gradle-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-root-directory: ${{ env.GRADLE_ROOT }}
+
+      - name: Decode Release Keystore (if configured)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: ${{ env.GRADLE_ROOT }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > app/release-keystore.jks
+
+      - name: Build Release APK and AAB
+        working-directory: ${{ env.GRADLE_ROOT }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Upload Android Release APK & AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-builds
+          path: |
+            ${{ env.GRADLE_ROOT }}/app/build/outputs/apk/release/*.apk
+            ${{ env.GRADLE_ROOT }}/app/build/outputs/bundle/release/*.aab
+          retention-days: 14
+
+  # 4. Publish Production Release on Master
+  publish-release:
+    name: Publish Production Release
+    needs: [build-web-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+
+      - name: Create GitHub Production Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Production Build v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            artifacts/**/*
