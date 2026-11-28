@@ -1,0 +1,39 @@
+android {
+    namespace "online.silentbot.silentbrowser"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "online.silentbot.silentbrowser"
+        minSdk 24
+        targetSdk 35
+        versionCode System.getenv("VERSION_CODE")?.toInteger() ?: 1
+        versionName System.getenv("VERSION_NAME") ?: "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def keystoreFile = file("release-keystore.jks")
+            if (keystoreFile.exists() && System.getenv("KEYSTORE_PASSWORD")) {
+                storeFile keystoreFile
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            // Sign with release keystore if decoded in CI, otherwise fall back to debug signing
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+}
