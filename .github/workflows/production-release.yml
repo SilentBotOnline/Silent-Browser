@@ -18,9 +18,11 @@ env:
   JAVA_VERSION: '17'
   # Change this to 'android' if your settings.gradle lives inside an android/ subfolder
   GRADLE_ROOT: '.'
+  # Change this to '.' if your Electron package.json is at the repo root instead of desktop/
+  DESKTOP_ROOT: 'desktop'
 
 jobs:
-  # 1. Dependency Submission & Gradle Validation (Fixes the root directory check)
+  # 1. Dependency Submission & Gradle Validation
   gradle-validation:
     name: Validate Gradle & Submit Dependencies
     runs-on: ubuntu-latest
@@ -38,7 +40,7 @@ jobs:
         working-directory: ${{ env.GRADLE_ROOT }}
         run: |
           if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            echo "::error::No settings.gradle found in GRADLE_ROOT (${{ env.GRADLE_ROOT }}). Update GRADLE_ROOT in the workflow."
+            echo "::error::No settings.gradle found in GRADLE_ROOT (${{ env.GRADLE_ROOT }})."
             exit 1
           fi
           chmod +x gradlew
@@ -49,9 +51,9 @@ jobs:
         with:
           gradle-root-directory: ${{ env.GRADLE_ROOT }}
 
-  # 2. Build Web Portal & Desktop App
-  build-web-desktop:
-    name: Build Web & Desktop
+  # 2A. Build Web Portal
+  build-web:
+    name: Build Web Portal
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -63,33 +65,71 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Web production bundle
-        run: npm run build
-
-      - name: Package Desktop application
+      - name: Install dependencies & build Web
         run: |
-          if npm run | grep -q "build:desktop"; then
-            npm run build:desktop
-          elif [ -d "desktop" ]; then
-            cd desktop && npm ci && npm run build
-          else
-            echo "No separate desktop build script detected; skipping desktop packaging."
-          fi
+          npm ci
+          npm run build
 
-      - name: Upload Web & Desktop artifacts
+      - name: Upload Web production bundle
         uses: actions/upload-artifact@v4
         with:
-          name: web-and-desktop-dist
+          name: web-dist
           path: |
             dist/
             build/
             public/
-            desktop/dist/
-            release/
           if-no-files-found: warn
+          retention-days: 14
+
+  # 2B. Build Desktop Installers in Parallel (Windows .exe, macOS .dmg, Linux .AppImage)
+  build-desktop:
+    name: Build Desktop (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            os: windows-latest
+            cli_flag: --win nsis
+            artifact_pattern: "**/*.exe"
+          - target: macos
+            os: macos-latest
+            cli_flag: --mac dmg
+            artifact_pattern: "**/*.dmg"
+          - target: linux
+            os: ubuntu-latest
+            cli_flag: --linux AppImage
+            artifact_pattern: "**/*.AppImage"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: ${{ env.DESKTOP_ROOT }}
+        run: npm ci
+
+      - name: Build ${{ matrix.target }} installer
+        working-directory: ${{ env.DESKTOP_ROOT }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder ${{ matrix.cli_flag }} --publish never
+
+      - name: Upload ${{ matrix.target }} installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            ${{ env.DESKTOP_ROOT }}/dist/${{ matrix.artifact_pattern }}
+            ${{ env.DESKTOP_ROOT }}/release/${{ matrix.artifact_pattern }}
+          if-no-files-found: error
           retention-days: 14
 
   # 3. Build Signed Android Release APK & AAB
@@ -137,10 +177,10 @@ jobs:
             ${{ env.GRADLE_ROOT }}/app/build/outputs/bundle/release/*.aab
           retention-days: 14
 
-  # 4. Publish Production Release on Master
+  # 4. Publish All Production Artifacts to GitHub Release
   publish-release:
     name: Publish Production Release
-    needs: [build-web-desktop, build-android]
+    needs: [build-web, build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
