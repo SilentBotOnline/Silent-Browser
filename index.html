@@ -1,20 +1,16 @@
-<div id="sb-update-banner" class="sb-update-banner sb-hidden" role="status" aria-live="polite">
-  <div class="sb-update-header">
-    <div>
-      <p id="sb-update-title" class="sb-update-title">Downloading Update...</p>
-      <p id="sb-update-subtitle" class="sb-update-subtitle">0% complete</p>
-    </div>
-    <button id="sb-update-dismiss" class="sb-update-close" type="button" aria-label="Dismiss update notification">
-      ✕
-    </button>
-  </div>
-
-  <div id="sb-progress-track" class="sb-progress-track">
-    <div id="sb-progress-fill" class="sb-progress-fill"></div>
-  </div>
-
-  <div id="sb-update-actions" class="sb-update-actions sb-hidden">
-    <button id="sb-update-later" class="sb-btn-secondary" type="button">Later</button>
-    <button id="sb-update-restart" class="sb-btn-primary" type="button">Restart Now</button>
-  </div>
-</div>
+<!DOCTYPE html>
+<html lang="en" data-theme="white">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' http://localhost:* ws://localhost:*;"
+    />
+    <title>Silent Browser Desktop — Silent Bot LLC</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/renderer/main.tsx"></script>
+  </body>
+</html>
