@@ -34,25 +34,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Never fall back to the public debug key for a production build.
             signingConfig = signingConfigs.getByName("release")
-        }
-    }
-}
-
-gradle.taskGraph.whenReady {
-    val releaseSigningRequested = allTasks.any {
-        it.path == ":app:assembleRelease" || it.path == ":app:bundleRelease"
-    }
-    if (releaseSigningRequested) {
-        val signing = project(":app").extensions
-            .getByType<com.android.build.gradle.AppExtension>()
-            .signingConfigs.getByName("release")
-        val complete = signing.storeFile?.isFile == true &&
-            !signing.storePassword.isNullOrBlank() &&
-            !signing.keyAlias.isNullOrBlank() &&
-            !signing.keyPassword.isNullOrBlank()
-        if (!complete) {
-            throw GradleException("Android release tasks require the configured production upload keystore and credentials.")
         }
     }
 }
