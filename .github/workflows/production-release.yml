@@ -1,234 +1,47 @@
-name: Production Release (Web, Desktop & Android)
+name: Production release readiness gate
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      confirm_preflight:
+        description: Run source-completeness checks only; this workflow never publishes or deploys
+        required: true
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
-
-concurrency:
-  group: production-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  NODE_VERSION: '20'
-  JAVA_VERSION: '17'
-  # Change this to 'android' if your settings.gradle lives inside an android/ subfolder
-  GRADLE_ROOT: '.'
-  # Change this to '.' if your Electron package.json is at the repo root instead of desktop/
-  DESKTOP_ROOT: 'desktop'
+  contents: read
 
 jobs:
-  # 0. Compute Shared Release Version for All Platforms
-  prepare-release:
-    name: Compute Release Version
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.set_ver.outputs.version }}
-      tag: ${{ steps.set_ver.outputs.tag }}
-    steps:
-      - name: Generate version and tag
-        id: set_ver
-        run: |
-          VERSION="1.0.${{ github.run_number }}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-
-  # 1. Dependency Submission & Gradle Validation
-  gradle-validation:
-    name: Validate Gradle & Submit Dependencies
+  preflight:
+    if: inputs.confirm_preflight == true
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: ${{ env.JAVA_VERSION }}
-
-      - name: Verify Gradle project structure
-        working-directory: ${{ env.GRADLE_ROOT }}
+      - name: Require complete source before any release workflow is enabled
+        shell: bash
         run: |
-          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            echo "::error::No settings.gradle found in GRADLE_ROOT (${{ env.GRADLE_ROOT }})."
+          set -euo pipefail
+          required=(
+            gradlew
+            gradle/wrapper/gradle-wrapper.jar
+            app/src/main/AndroidManifest.xml
+            Desktop/src/main/main.ts
+            Desktop/src/preload/preload.ts
+            Desktop/src/renderer/main.tsx
+            public/index.php
+            public/api.php
+            public/db.sql
+          )
+          missing=()
+          for path in "${required[@]}"; do
+            test -e "$path" || missing+=("$path")
+          done
+          if (("${#missing[@]}" > 0)); then
+            printf '::error::Production release is blocked; required application/server source is missing:\n'
+            printf ' - %s\n' "${missing[@]}"
             exit 1
           fi
-          chmod +x gradlew
-          ./gradlew projects --no-daemon
-
-      - name: Submit Gradle dependency graph
-        uses: gradle/actions/dependency-submission@v4
-        with:
-          gradle-root-directory: ${{ env.GRADLE_ROOT }}
-
-  # 2A. Build Web Portal
-  build-web:
-    name: Build Web Portal
-    needs: prepare-release
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - name: Sync Web package.json version
-        run: npm version "${{ needs.prepare-release.outputs.version }}" --no-git-tag-version
-
-      - name: Install dependencies & build Web
-        run: |
-          npm ci
-          npm run build
-
-      - name: Upload Web production bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-dist
-          path: |
-            dist/
-            build/
-            public/
-          if-no-files-found: warn
-          retention-days: 14
-
-  # 2B. Build Desktop Installers & Auto-Update Manifests in Parallel
-  build-desktop:
-    name: Build Desktop (${{ matrix.target }})
-    needs: prepare-release
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: windows
-            os: windows-latest
-            cli_flag: --win nsis
-            artifact_pattern: "**/*.exe"
-          - target: macos
-            os: macos-latest
-            cli_flag: --mac dmg
-            artifact_pattern: "**/*.dmg"
-          - target: linux
-            os: ubuntu-latest
-            cli_flag: --linux AppImage
-            artifact_pattern: "**/*.AppImage"
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Sync Desktop package.json version
-        working-directory: ${{ env.DESKTOP_ROOT }}
-        run: npm version "${{ needs.prepare-release.outputs.version }}" --no-git-tag-version
-
-      - name: Install dependencies
-        working-directory: ${{ env.DESKTOP_ROOT }}
-        run: npm ci
-
-      - name: Build ${{ matrix.target }} installer & update metadata
-        working-directory: ${{ env.DESKTOP_ROOT }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder ${{ matrix.cli_flag }} --publish never
-
-      - name: Upload ${{ matrix.target }} installer, .yml & .blockmap
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.target }}
-          path: |
-            ${{ env.DESKTOP_ROOT }}/dist/${{ matrix.artifact_pattern }}
-            ${{ env.DESKTOP_ROOT }}/dist/*.yml
-            ${{ env.DESKTOP_ROOT }}/dist/*.blockmap
-            ${{ env.DESKTOP_ROOT }}/release/${{ matrix.artifact_pattern }}
-            ${{ env.DESKTOP_ROOT }}/release/*.yml
-            ${{ env.DESKTOP_ROOT }}/release/*.blockmap
-          if-no-files-found: warn
-          retention-days: 14
-
-  # 3. Build Signed Android Release APK & AAB
-  build-android:
-    name: Build Android APK & AAB
-    needs: [prepare-release, gradle-validation]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: ${{ env.JAVA_VERSION }}
-
-      - name: Setup Gradle caching
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-root-directory: ${{ env.GRADLE_ROOT }}
-
-      - name: Decode Release Keystore (if configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        working-directory: ${{ env.GRADLE_ROOT }}
-        run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > app/release-keystore.jks
-
-      - name: Build Release APK and AAB
-        working-directory: ${{ env.GRADLE_ROOT }}
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION_NAME: ${{ needs.prepare-release.outputs.version }}
-          VERSION_CODE: ${{ github.run_number }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
-
-      - name: Upload Android Release APK & AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-release-builds
-          path: |
-            ${{ env.GRADLE_ROOT }}/app/build/outputs/apk/release/*.apk
-            ${{ env.GRADLE_ROOT }}/app/build/outputs/bundle/release/*.aab
-          retention-days: 14
-
-  # 4. Publish All Production Artifacts to GitHub Release
-  publish-release:
-    name: Publish Production Release
-    needs: [prepare-release, build-web, build-desktop, build-android]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: ./artifacts
-
-      - name: Flatten artifacts for release upload
-        run: |
-          mkdir -p ./release-assets
-          find ./artifacts -type f -exec cp {} ./release-assets/ \;
-          ls -la ./release-assets/
-
-      - name: Create GitHub Production Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.prepare-release.outputs.tag }}
-          name: Production Build ${{ needs.prepare-release.outputs.tag }}
-          generate_release_notes: true
-          files: |
-            release-assets/*
+          echo "::error::Source files exist, but release signing, staging, database restore, deployment, and rollback must still pass in a separate reviewed workflow."
+          exit 1
