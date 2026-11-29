@@ -1,22 +1,50 @@
-name: Android build
+name: Android validation
 
 on:
   push:
     branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - ".github/workflows/android-build.yml"
   pull_request:
-    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  test-and-build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Verify Android source exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            app/src/main/AndroidManifest.xml
+            app/src/main
+            app/src/test
+            settings.gradle.kts
+            app/build.gradle.kts
+          )
+          missing=()
+          for path in "${required[@]}"; do
+            test -e "$path" || missing+=("$path")
+          done
+          if (("${#missing[@]}" > 0)); then
+            printf '::error::Android source is incomplete; missing required paths:\n'
+            printf ' - %s\n' "${missing[@]}"
+            exit 1
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -26,15 +54,16 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
-      - name: Build debug APK
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+      - name: Run Android unit tests and build debug APK
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Upload APK
+      - name: Upload debug APK for internal testing
         uses: actions/upload-artifact@v4
         with:
-          name: Silent-Browser-debug-apk
+          name: silent-browser-android-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 7
