@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <shortName>silent-browser</shortName>
+  <fullName>Silent Browser</fullName>
+  <version>1.0.0</version>
+  <installerFilename>SilentBrowser-Setup-1.0.0-x64.exe</installerFilename>
+  <vendor>Silent Bot LLC</vendor>
+  <appId>com.silentbot.silentbrowser</appId>
+  <defaultLanguage>en</defaultLanguage>
+  <platform>windows-x64</platform>
+  <requireInstallationByRootUser>0</requireInstallationByRootUser>
+  <enableTimestamp>1</enableTimestamp>
+  <outputDirectory>/app/applet/desktop/release</outputDirectory>
+  <stagingDirectory>/app/applet/desktop/staging/x64</stagingDirectory>
+  <licenseFile>/app/applet/desktop/staging/x64/licenses/LICENSE.txt</licenseFile>
+  <windowsExecutableIcon>/app/applet/desktop/staging/x64/resources/icon.ico</windowsExecutableIcon>
+  <uninstallerDirectory>${installdir}</uninstallerDirectory>
+  <defaultInstallationDirectory>${windows_folder_local_appdata}\Programs\Silent Browser</defaultInstallationDirectory>
+
+  <componentList>
+    <component>
+      <name>default</name>
+      <description>Silent Browser Core Runtime &amp; Privacy Engine</description>
+      <canBeEdited>0</canBeEdited>
+      <selected>1</selected>
+      <show>1</show>
+      <folderList>
+        <folder>
+          <name>programfiles</name>
+          <destination>${installdir}</destination>
+          <distributionFileList>
+            <distributionDirectory>
+              <origin>/app/applet/desktop/staging/x64/app</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>/app/applet/desktop/staging/x64/resources</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>/app/applet/desktop/staging/x64/licenses</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>/app/applet/desktop/staging/x64/docs</origin>
+            </distributionDirectory>
+          </distributionFileList>
+        </folder>
+      </folderList>
+      <startMenuShortcutList>
+        <startMenuShortcut>
+          <comment>Launch Silent Browser</comment>
+          <name>Silent Browser</name>
+          <runAsAdmin>0</runAsAdmin>
+          <windowsExec>${installdir}/Silent Browser.exe</windowsExec>
+          <windowsExecArgs></windowsExecArgs>
+          <windowsIcon>/app/applet/desktop/staging/x64/resources/icon.ico</windowsIcon>
+        </startMenuShortcut>
+      </startMenuShortcutList>
+      <desktopShortcutList>
+        <shortcut>
+          <comment>Launch Silent Browser</comment>
+          <name>Silent Browser</name>
+          <windowsExec>${installdir}/Silent Browser.exe</windowsExec>
+          <windowsExecArgs></windowsExecArgs>
+          <windowsIcon>/app/applet/desktop/staging/x64/resources/icon.ico</windowsIcon>
+        </shortcut>
+      </desktopShortcutList>
+    </component>
+  </componentList>
+</project>
