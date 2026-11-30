@@ -1,0 +1,47 @@
+name: Production release readiness gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_preflight:
+        description: Run source-completeness checks only; this workflow never publishes or deploys
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: inputs.confirm_preflight == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require complete source before any release workflow is enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            gradlew
+            gradle/wrapper/gradle-wrapper.jar
+            app/src/main/AndroidManifest.xml
+            Desktop/src/main/main.ts
+            Desktop/src/preload/preload.ts
+            Desktop/src/renderer/main.tsx
+            public/index.php
+            public/api.php
+            public/db.sql
+          )
+          missing=()
+          for path in "${required[@]}"; do
+            test -e "$path" || missing+=("$path")
+          done
+          if (("${#missing[@]}" > 0)); then
+            printf '::error::Production release is blocked; required application/server source is missing:\n'
+            printf ' - %s\n' "${missing[@]}"
+            exit 1
+          fi
+          echo "::error::Source files exist, but release signing, staging, database restore, deployment, and rollback must still pass in a separate reviewed workflow."
+          exit 1

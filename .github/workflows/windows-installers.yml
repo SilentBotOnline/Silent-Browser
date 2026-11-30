@@ -1,123 +1,117 @@
-name: Build Windows Installers (x64 & x86)
+name: Windows architecture validation
 
 on:
+  pull_request:
+    paths:
+      - "Desktop/**"
+      - ".github/workflows/windows-installers.yml"
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths:
+      - "Desktop/**"
+      - ".github/workflows/windows-installers.yml"
   workflow_dispatch:
-    inputs:
-      app_version:
-        description: "Release version (e.g., 1.0.1)"
-        required: true
-        default: "1.0.1"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: windows-validation-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-windows-installers:
+  build:
+    name: Windows ${{ matrix.label }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: ia32
+            label: x86 (32-bit)
+          - arch: x64
+            label: x64
+          - arch: arm64
+            label: ARM64
+    defaults:
+      run:
+        working-directory: Desktop
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Resolve release version
-        id: version
+      - name: Verify complete desktop source exists
         shell: pwsh
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $ver = "${{ inputs.app_version }}".TrimStart("v")
-          } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $ver = "${{ github.ref_name }}".TrimStart("v")
-          } else {
-            $ver = "1.0.0-dev"
-          }
-          if ($ver -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-            Write-Error "Invalid version format: $ver"
+          $required = @(
+            "src/main/main.ts",
+            "src/preload/preload.ts",
+            "src/renderer/main.tsx",
+            "src/shared/types.ts",
+            "package.json",
+            "package-lock.json"
+          )
+          $missing = $required | Where-Object { -not (Test-Path -LiteralPath $_) }
+          if ($missing) {
+            Write-Error "Desktop source is incomplete. Missing: $($missing -join ', ')"
             exit 1
           }
-          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Install Inno Setup 6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Desktop/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript checks
+        run: npm run typecheck
+
+      - name: Production application build
+        run: npm run build
+
+      - name: Rebuild native dependencies for target architecture
+        run: npx electron-builder install-app-deps --platform=win32 --arch=${{ matrix.arch }}
+
+      - name: Build unsigned validation installers
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis portable --${{ matrix.arch }} --publish never
+
+      - name: Verify outputs and generate SHA-256
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            Write-Error "ISCC.exe not found at $iscc"
-            exit 1
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $release = Join-Path $PWD "release"
+          $names = @(
+            "SilentBrowser-Setup-$version-${{ matrix.arch }}.exe",
+            "SilentBrowser-Portable-$version-${{ matrix.arch }}.exe"
+          )
+          $lines = foreach ($name in $names) {
+            $path = Join-Path $release $name
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Missing expected installer: $name"
+            }
+            if ((Get-Item -LiteralPath $path).Length -lt 1MB) {
+              throw "Installer is unexpectedly small: $name"
+            }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
           }
-          "iscc=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $lines | Set-Content -LiteralPath (Join-Path $release "SHA256SUMS-${{ matrix.arch }}.txt") -Encoding ascii
+          Get-Content (Join-Path $release "SHA256SUMS-${{ matrix.arch }}.txt")
 
-      - name: Prepare x64 and x86 build staging folders
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path ".\dist\win-x64", ".\dist\win-x86", ".\dist\release" | Out-Null
-
-          # Replace these copy steps with your actual x64 and x86 build outputs
-          # once your app build produces binaries for both architectures.
-          if (Test-Path ".\build\win-x64\*") {
-            Copy-Item ".\build\win-x64\*" -Destination ".\dist\win-x64" -Recurse -Force
-          } else {
-            "Silent Browser x64 placeholder payload" | Out-File ".\dist\win-x64\SilentBrowser.exe" -Encoding ascii
-          }
-
-          if (Test-Path ".\build\win-x86\*") {
-            Copy-Item ".\build\win-x86\*" -Destination ".\dist\win-x86" -Recurse -Force
-          } else {
-            "Silent Browser x86 placeholder payload" | Out-File ".\dist\win-x86\SilentBrowser.exe" -Encoding ascii
-          }
-
-      - name: Compile x64 installer with ISCC.exe
-        shell: pwsh
-        run: |
-          & "$env:iscc" `
-            "/DMyAppVersion=${{ steps.version.outputs.version }}" `
-            "/DTargetArch=x64" `
-            ".\installer\SilentBrowser.iss"
-
-      - name: Compile x86 installer with ISCC.exe
-        shell: pwsh
-        run: |
-          & "$env:iscc" `
-            "/DMyAppVersion=${{ steps.version.outputs.version }}" `
-            "/DTargetArch=x86" `
-            ".\installer\SilentBrowser.iss"
-
-      - name: Collect installers and generate SHA256SUMS.txt
-        shell: pwsh
-        run: |
-          Get-ChildItem ".\dist\installer\*.exe" | Copy-Item -Destination ".\dist\release" -Force
-
-          $releaseDir = Resolve-Path ".\dist\release"
-          $sumsPath = Join-Path $releaseDir "SHA256SUMS.txt"
-          $lines = @()
-
-          Get-ChildItem -Path $releaseDir -File | Sort-Object Name | ForEach-Object {
-            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $lines += "$hash  $($_.Name)"
-          }
-
-          $lines | Set-Content -Path $sumsPath -Encoding ascii
-          Get-Content $sumsPath
-
-      - name: Upload build artifacts
+      - name: Upload unsigned validation artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: silent-browser-windows-v${{ steps.version.outputs.version }}
+          name: silent-browser-windows-${{ matrix.arch }}
           path: |
-            dist/release/*.exe
-            dist/release/SHA256SUMS.txt
+            Desktop/release/SilentBrowser-Setup-*.exe
+            Desktop/release/SilentBrowser-Portable-*.exe
+            Desktop/release/SHA256SUMS-${{ matrix.arch }}.txt
           if-no-files-found: error
-
-      - name: Publish GitHub Release on tag or dispatch
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
-          name: Silent Browser v${{ steps.version.outputs.version }} (Windows x64 & x86)
-          files: |
-            dist/release/*.exe
-            dist/release/SHA256SUMS.txt
-          draft: false
-          prerelease: false
+          retention-days: 14
