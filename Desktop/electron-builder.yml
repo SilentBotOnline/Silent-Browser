@@ -24,12 +24,15 @@ win:
     - target: nsis
       arch:
         - x64
+        - ia32
     - target: portable
       arch:
         - x64
+        - ia32
   icon: build/icon.ico
   artifactName: SilentBrowser-${version}-${arch}.${ext}
   publisherName: Silent Bot LLC
+  signAndEditExecutable: false
 nsis:
   oneClick: false
   perMachine: false
@@ -40,6 +43,6 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
-  artifactName: SilentBrowser-Setup-${version}-x64.exe
+  artifactName: SilentBrowser-Setup-${version}-${arch}.exe
 portable:
-  artifactName: SilentBrowser-Portable-${version}-x64.exe
+  artifactName: SilentBrowser-Portable-${version}-${arch}.exe
