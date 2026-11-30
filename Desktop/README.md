@@ -1,57 +1,28 @@
-# Silent Browser Desktop (Windows x64)
+# Silent Browser Desktop (Windows)
 
-Production-ready Windows desktop edition of **Silent Browser** built by **Silent Bot LLC** using **Electron 34, TypeScript (`strict: true`), React 18, Vite, `better-sqlite3`, `electron-store`, `electron-log`, and `electron-builder`**.
+Production desktop edition of **Silent Browser** built with Electron, TypeScript, React, and Vite.
 
+website: https://browser.silentbot.online/
 Portal: https://silentbrowser.silentbot.online/  
 Repository: https://github.com/SilentBotOnline/Silent-Browser  
 Application ID: `com.silentbot.silentbrowser`
 
-## Core Capabilities
+## Windows runtime support
 
-- **Security-Hardened Electron Architecture:** Enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, typed `contextBridge` API (`src/preload/preload.ts`), single-instance lock, and CSP headers.
-- **Native Tabbed Browsing (`WebContentsView`):** Isolated persistent (`persist:silent-session`) and ephemeral incognito (`silent-incognito`) sessions with automatic `DNT: 1` & `Sec-GPC: 1` headers, tracker/ad/punycode scam blocking, and automatic HTTPS upgrades.
-- **Themes:** Persisted **White** (default `#FFFFFF`), **Black** (`#000000`), and **Midnight** (`#0B1120`) themes synchronized live with Windows native `titleBarOverlay` caption colors.
-- **Local SQLite & Encrypted Vault:** Bookmarks, history, and DPAPI / AES-256-GCM credentials stored strictly under `%APPDATA%\Silent Browser\`.
-- **Live Daily Tech News & Trending GitHub:** Real-time daily developer articles and trending GitHub repositories rendered on `silent://home` with proportional `16:9` imagery.
-- **Cloud Sync & Conflict Resolver:** Connects to `https://silentbrowser.silentbot.online/api.php` with interactive `Keep Local`, `Use Remote`, and `Merge` buttons for timestamp-mismatched records.
-- **Amnesic Panic Wipe:** One-click destruction of open web views, session cookies/caches, and local browsing history.
+The Windows release workflow produces separate x64 and ia32 installer and portable artifacts for two runtime profiles:
 
-## Commands (Run Inside `desktop/`)
+- **Modern (`win10-11`)**: Electron 34, intended for supported Windows 10/11 systems.
+- **Legacy (`win7`)**: Electron 22.3.27, the final Electron major with Windows 7 support, for compatibility testing on Windows 7 SP1 and Windows 8/8.1.
 
-```bash
-# 1. Install pinned dependencies
-npm install
+The legacy profile uses an end-of-life Chromium/Electron runtime and does **not** receive current security fixes. It is an opt-in compatibility build, not a secure substitute for a supported OS/runtime. Use it only when the risks are accepted; prefer Modern for daily browsing. Windows 7 also needs SHA-2 servicing support (including KB3033929 and applicable servicing stack updates) to validate modern signed artifacts. TLS behavior depends on the bundled Chromium/BoringSSL and remote server negotiation; this build cannot guarantee TLS 1.3 support on every Windows 7 configuration. Do not claim OS-level TLS 1.3 support without testing it on the target machine.
 
-# 2. Run strict TypeScript type-checking across Main, Preload & Renderer
+Both profiles compile the same application sources, but the code and native dependencies must be tested against each Electron ABI. The workflow rebuilds native modules for the selected Electron version and architecture. Build success alone does not establish runtime compatibility.
+
+## Build locally (Windows, PowerShell 7 recommended)
+
+From `Desktop/`:
+
+```powershell
+npm ci
 npm run typecheck
-
-# 3. Compile Main Process + Production Vite Renderer Bundle
-npm run build
-
-# 4. Run in interactive development mode (Vite HMR + Electron)
-npm run dev
-
-# 5. Package Windows x64 NSIS Installer & Portable .exe
-npm run dist:win
-```
-
-Output installers are written to `desktop/release/`:
-- `SilentBrowser-Setup-1.0.0-x64.exe` (NSIS installer, selectable install folder, Desktop & Start Menu shortcuts)
-- `SilentBrowser-Portable-1.0.0-x64.exe` (Portable standalone executable)
-
-## Windows Native Toolchain & Installer Staging
-
-For rebuilding native Windows addons or running the 2-step staging pipeline on Windows x64:
-
-1. Install **Visual Studio 2022 or newer** with the **"Desktop development with C++"** workload.
-2. Install native x64 dependencies via `vcpkg`:
-   ```powershell
-   vcpkg install zlib:x64-windows openssl:x64-windows icu:x64-windows
-   ```
-3. **Stage** (`scripts/prepare-staging-directory.sh`) & **Fill in placeholders** (`installer/installer.xml.in` -> `staging/installer.xml`):
-   ```bash
-   npm run build
-   npm run stage:win
-   ```
-   `prepare-staging-directory.sh` assembles compiled bundles, native `.node`/`.dll` binaries, licenses, icons, and documentation into `desktop/staging/x64/` and pre-processes `installer/installer.xml.in` into `desktop/staging/installer.xml` with version numbers and paths substituted in.
-
+npm run dist:win:matrix
