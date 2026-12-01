@@ -1,0 +1,168 @@
+name: Build Windows (x64 & 32-bit) Releases
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Version number for release artifacts (e.g. 8.0.0)'
+        required: true
+        default: '8.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build ${{ matrix.label }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: 'Win10-11-x64'
+            arch: 'x64'
+            profile: 'modern'
+          - label: 'Win10-11-x86'
+            arch: 'ia32'
+            profile: 'modern'
+          - label: 'Win7-x64'
+            arch: 'x64'
+            profile: 'win7-legacy'
+          - label: 'Win7-x86'
+            arch: 'ia32'
+            profile: 'win7-legacy'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Resolve release version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $raw = "${{ inputs.release_version }}"
+          } else {
+            $raw = "${{ github.ref_name }}"
+          }
+          $clean = $raw -replace '^v', ''
+          "version=$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          if (Test-Path "desktop/package.json") {
+            npm ci --prefix desktop
+          } elseif (Test-Path "package.json") {
+            npm ci
+          }
+
+      - name: Build Windows installer (${{ matrix.label }})
+        shell: pwsh
+        env:
+          BUILD_PROFILE: ${{ matrix.profile }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          $workDir = if (Test-Path "desktop/package.json") { "desktop" } else { "." }
+          Push-Location $workDir
+          try {
+            # Pin a Win7-compatible Electron/runtime version in your win7-legacy branch or script
+            # Replace with your exact build script if different from electron-builder
+            npx electron-builder --win --${{ matrix.arch }} --publish never
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Stage standardized installer artifact
+        shell: pwsh
+        run: |
+          $stageDir = Join-Path $PWD "staged-artifact"
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+          $searchRoots = @("desktop/dist", "dist", "out")
+          $builtExe = $null
+          foreach ($root in $searchRoots) {
+            if (Test-Path $root) {
+              $found = Get-ChildItem -Path $root -Filter "*.exe" -File -Recurse |
+                Sort-Object LastWriteTime -Descending |
+                Select-Object -First 1
+              if ($null -ne $found) {
+                $builtExe = $found
+                break
+              }
+            }
+          }
+
+          if ($null -eq $builtExe) {
+            throw "No .exe installer found after build for ${{ matrix.label }}."
+          }
+
+          $ver = "${{ steps.ver.outputs.version }}"
+          $outName = "SilentBrowser-$ver-${{ matrix.label }}.exe"
+          Copy-Item -Path $builtExe.FullName -Destination (Join-Path $stageDir $outName) -Force
+          Write-Host "Staged $outName from $($builtExe.FullName)"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-${{ matrix.label }}
+          path: staged-artifact/*.exe
+          retention-days: 7
+
+  publish-release:
+    name: Generate SHA256SUMS & Publish GitHub Release
+    needs: build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Resolve version & generate SHA256SUMS.txt
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_VER="${{ inputs.release_version }}"
+          else
+            RAW_VER="${{ github.ref_name }}"
+          fi
+          CLEAN_VER="${RAW_VER#v}"
+          TAG_NAME="v${CLEAN_VER}"
+
+          cd release-assets
+          sha256sum *.exe | LC_ALL=C sort > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          {
+            echo "tag=$TAG_NAME"
+            echo "version=$CLEAN_VER"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Silent Browser v${{ steps.meta.outputs.version }} (Windows x64 & 32-bit)
+          files: |
+            release-assets/*.exe
+            release-assets/SHA256SUMS.txt
+          draft: false
+          prerelease: false
+          generate_release_notes: true
