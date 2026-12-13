@@ -1,4 +1,4 @@
-name: Silent Browser Android & Portal CI/Release
+name: Silent Browser Android and Portal CI/Release
 
 on:
   pull_request:
@@ -21,21 +21,37 @@ jobs:
     name: Test, Lint, and Package Android Release
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout source with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/silent-browser-source"
+          rm -rf "$source_dir"
+          repo="https://github.com/${{ github.repository }}.git"
+          git -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" clone --no-tags --filter=blob:none --no-checkout "$repo" "$source_dir"
+          git -C "$source_dir" -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" fetch --depth=1 origin "${{ github.sha }}"
+          git -C "$source_dir" checkout --detach "${{ github.sha }}"
+          shopt -s dotglob
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+          rm -rf "$GITHUB_WORKSPACE/.git"
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
+      - name: Verify runner toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          node --version
+          npm --version
+          command -v java
+          command -v node
 
-      - name: Run unit & Robolectric tests
-        run: gradle :app:testDebugUnitTest --stacktrace
+      - name: Run unit and Robolectric tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
 
       - name: Run Android release lint
-        run: gradle :app:lintRelease --stacktrace
+        run: ./gradlew :app:lintRelease --stacktrace --no-daemon
 
       - name: Decode upload keystore when release secrets exist
         id: keystore
@@ -43,64 +59,87 @@ jobs:
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
-            echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build signed release APK & AAB (when keystore secret configured)
+      - name: Build signed release APK and AAB when signing is configured
         if: steps.keystore.outputs.signed == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          gradle :app:assembleRelease :app:bundleRelease --stacktrace
+          set -euo pipefail
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/ || true
-          cp app/build/outputs/bundle/release/*.aab dist/ || true
+          cp app/build/outputs/apk/release/*.apk dist/
+          cp app/build/outputs/bundle/release/*.aab dist/
           sha256sum dist/* > dist/SHA256SUMS-android.txt
 
-      - name: Verify debug APK + portal package fallback (when upload keystore secret absent)
+      - name: Verify debug APK and portal package when signing is not configured
         if: steps.keystore.outputs.signed != 'true'
         run: |
-          gradle :app:assembleDebug --stacktrace
+          set -euo pipefail
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon
           bash ops/production/package-website.sh "${GITHUB_SHA::8}" dist
-          cp app/build/outputs/apk/debug/*.apk dist/ || true
+          cp app/build/outputs/apk/debug/*.apk dist/
           sha256sum dist/* > dist/SHA256SUMS-ci.txt
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: silent-browser-android-artifacts
-          path: dist/
-          retention-days: 14
+      - name: Print verified Android outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find dist -maxdepth 1 -type f -print -exec sha256sum {} \;
+          echo "PASS: Android outputs verified locally."
+          echo "Artifacts are not published by pull-request CI; protected signing and release publication remain separate gates."
 
   web-portal-validate:
-    name: Validate Web Portal Assets & Scripts
+    name: Validate Web Portal Assets and Scripts
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout source with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/silent-browser-source-web"
+          rm -rf "$source_dir"
+          repo="https://github.com/${{ github.repository }}.git"
+          git -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" clone --no-tags --filter=blob:none --no-checkout "$repo" "$source_dir"
+          git -C "$source_dir" -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" fetch --depth=1 origin "${{ github.sha }}"
+          git -C "$source_dir" checkout --detach "${{ github.sha }}"
+          shopt -s dotglob
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+          rm -rf "$GITHUB_WORKSPACE/.git"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+      - name: Verify runner toolchain
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
 
       - name: Syntax check web portal JavaScript
         run: |
+          set -euo pipefail
           node --check public/app.js
           node --check public/js/theme.js
           node --check public/sw.js
 
-      - name: Run desktop & web theme sync verification tests
+      - name: Run desktop and web theme-sync tests
         working-directory: desktop
         run: |
+          set -euo pipefail
           npm ci
           npm test
 
-      - name: Package portal archive
-        run: bash ops/production/package-website.sh "ci-${GITHUB_RUN_NUMBER:-local}" /tmp/portal-out
+      - name: Package portal archive and print checksum
+        run: |
+          set -euo pipefail
+          bash ops/production/package-website.sh "ci-${GITHUB_RUN_NUMBER:-local}" /tmp/portal-out
+          find /tmp/portal-out -maxdepth 2 -type f -print -exec sha256sum {} \;
