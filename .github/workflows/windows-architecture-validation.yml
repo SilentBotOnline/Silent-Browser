@@ -58,6 +58,7 @@ jobs:
           robocopy $source $env:GITHUB_WORKSPACE /E /XD .git
           if ($LASTEXITCODE -gt 7) { throw "Source copy failed ($LASTEXITCODE)." }
           Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE ".git") -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
 
       - name: Verify runner toolchain
         shell: pwsh
