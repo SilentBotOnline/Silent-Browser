@@ -25,14 +25,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           source_dir="$RUNNER_TEMP/silent-browser-source"
           rm -rf "$source_dir"
-          repo="https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" clone --no-tags --filter=blob:none --no-checkout "$repo" "$source_dir"
-          git -C "$source_dir" -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" fetch --depth=1 origin "${{ github.sha }}"
-          git -C "$source_dir" checkout --detach "${{ github.sha }}"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch "$SOURCE_REF" "$repo" "$source_dir"
           shopt -s dotglob
           cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
           rm -rf "$GITHUB_WORKSPACE/.git"
@@ -106,14 +105,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           source_dir="$RUNNER_TEMP/silent-browser-source-web"
           rm -rf "$source_dir"
-          repo="https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" clone --no-tags --filter=blob:none --no-checkout "$repo" "$source_dir"
-          git -C "$source_dir" -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" fetch --depth=1 origin "${{ github.sha }}"
-          git -C "$source_dir" checkout --detach "${{ github.sha }}"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch "$SOURCE_REF" "$repo" "$source_dir"
           shopt -s dotglob
           cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
           rm -rf "$GITHUB_WORKSPACE/.git"

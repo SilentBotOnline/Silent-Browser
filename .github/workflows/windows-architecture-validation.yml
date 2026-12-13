@@ -45,19 +45,16 @@ jobs:
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
           $source = Join-Path $env:RUNNER_TEMP "silent-browser-source"
           if (Test-Path -LiteralPath $source) {
             Remove-Item -LiteralPath $source -Recurse -Force
           }
-          $repo = "https://github.com/${{ github.repository }}.git"
-          git -c "http.extraheader=AUTHORIZATION: bearer $env:GH_TOKEN" clone --no-tags --filter=blob:none --no-checkout $repo $source
+          $repo = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch $env:SOURCE_REF $repo $source
           if ($LASTEXITCODE -ne 0) { throw "Git clone failed ($LASTEXITCODE)." }
-          git -C $source -c "http.extraheader=AUTHORIZATION: bearer $env:GH_TOKEN" fetch --depth=1 origin "${{ github.sha }}"
-          if ($LASTEXITCODE -ne 0) { throw "Git fetch for ${{ github.sha }} failed ($LASTEXITCODE)." }
-          git -C $source checkout --detach "${{ github.sha }}"
-          if ($LASTEXITCODE -ne 0) { throw "Git checkout failed ($LASTEXITCODE)." }
           robocopy $source $env:GITHUB_WORKSPACE /E /XD .git
           if ($LASTEXITCODE -gt 7) { throw "Source copy failed ($LASTEXITCODE)." }
           Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE ".git") -Recurse -Force -ErrorAction SilentlyContinue
