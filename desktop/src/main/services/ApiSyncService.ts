@@ -686,23 +686,25 @@ export class ApiSyncService {
           ? 'server_authoritative'
           : 'client_applied';
 
-    const remotePatch: Partial<BrowserSettings> = {};
-    if (resolution === 'remote_newer' && serverTheme) {
-      remotePatch.theme = normalizeThemePreference(serverTheme);
-      remotePatch.themeUpdatedAt = serverThemeTs > 0 ? serverThemeTs : now;
-    } else if (serverTheme && serverThemeTs > 0) {
-      this.configStore.setThemeUpdatedAt(serverThemeTs);
+    // The API returns a canonical settings snapshot after conflict resolution.
+    // Apply every returned field (not only theme/news permission) so settings
+    // such as panic-wipe and secondary-toolbar flags do not remain stale on
+    // the client after a remote-newer response.
+    const remoteSnapshot: Record<string, unknown> =
+      data.settings && typeof data.settings === 'object' ? { ...data.settings } : {};
+    if (serverNewsEnabled !== undefined) {
+      remoteSnapshot.news_feed_enabled = serverNewsEnabled;
+    }
+    if (serverNewsTs > 0) {
+      remoteSnapshot.news_feed_updated_at = serverNewsTs;
     }
 
-    if (newsResolution === 'remote_newer' && serverNewsEnabled !== undefined) {
-      remotePatch.newsFeedEnabled = serverNewsEnabled;
-      remotePatch.newsFeedUpdatedAt = serverNewsTs > 0 ? serverNewsTs : now;
-    } else if (serverNewsTs > 0) {
-      this.configStore.setNewsFeedUpdatedAt(serverNewsTs);
-    }
-
-    if (Object.keys(remotePatch).length > 0) {
-      finalSettings = this.configStore.updateSettings(remotePatch);
+    if (Object.keys(remoteSnapshot).length > 0 || serverTheme) {
+      finalSettings = this.applyRemoteSettingsSnapshot(
+        remoteSnapshot,
+        serverTheme,
+        serverThemeTs > 0 ? serverThemeTs : now
+      ).settings;
     } else {
       finalSettings = this.configStore.getSettings();
     }
