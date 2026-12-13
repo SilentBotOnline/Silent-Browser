@@ -1,0 +1,45 @@
+# Silent Browser (Production Portal & Architecture Overview)
+
+> Silent Browser is a privacy-focused multi-platform web client developed by Silent Bot LLC for Android (Kotlin + Jetpack Compose + Room + DataStore, v0.8.0 Build 9) and Windows desktop (Electron + TypeScript + React + SQLite v0.0.8, with EasyList/EasyPrivacy filtering and SHA-256 download quarantine scanning), plus local-first sync conflict resolution with self-service 2FA email authorization, live paginated Tech News & Trending GitHub discovery, and amnesic Panic Wipe.
+
+## Production & Canonical Identity
+- Production Web Portal: https://browser.silentbot.online/
+- Parent Organization: https://silentbot.online/
+- GitHub Repository: https://github.com/SilentBotOnline/Silent-Browser
+- MCP Server Card: https://browser.silentbot.online/.well-known/mcp/server-card.json
+- Sitemap: https://browser.silentbot.online/sitemap.xml
+- Robots Crawl Policy: https://browser.silentbot.online/robots.txt (Content-Signal: search=yes, ai-train=no)
+
+## Key Pages & API Endpoints
+- Home & Live Discovery Feed: https://browser.silentbot.online/
+- About Silent Browser: https://browser.silentbot.online/about.html
+- Privacy Policy: https://browser.silentbot.online/privacy.html
+- Terms of Service: https://browser.silentbot.online/terms.html
+- Contact & Support Desk: https://browser.silentbot.online/contact.html
+- Search Gateway: https://browser.silentbot.online/search
+- Production API & Support Tickets: https://browser.silentbot.online/api
+- Hostinger Inbound Mail Webhook Receiver: https://browser.silentbot.online/webhooks
+
+## Verified Release Matrix (v0.0.8 Portal / Android v0.8.0 Build 9)
+- Windows Setup (x64 Installer): https://browser.silentbot.online/releases/SilentBrowser-Setup-0.0.8-x64.exe (v0.0.8 — Electron + TypeScript desktop client with EasyList/EasyPrivacy shield, SHA-256 download quarantine & AES-256-GCM vault export; SHA-256 published in /releases/SHA256SUMS.txt)
+- Windows Portable (x64 Standalone): https://browser.silentbot.online/releases/SilentBrowser-Portable-0.0.8-x64.exe (v0.0.8 — zero-install portable executable)
+- Android Mobile (v0.8.0 / Build 9): Native Jetpack Compose client with biometric lock, adblocker engine, local-first sync, and proximity/tap Panic Wipe
+- macOS: NOT BUILT (requires Apple Developer ID signing & notarization)
+- iOS / iPadOS: NOT IMPLEMENTED
+- Linux (x86_64): NOT BUILT
+
+## Core Implemented Capabilities
+1. Privacy Headers: Configurable Do-Not-Track (DNT: 1) and Global Privacy Control (Sec-GPC: 1) headers.
+2. On-Device Filtering: Native EasyList/EasyPrivacy adblocker, tracking parameter stripping (UTM/fbclid/gclid), punycode/phishing checks, and SHA-256 download quarantine scanner.
+3. Multi-Engine Search Gateway: Routes queries across Silent Search, DuckDuckGo, Brave Search, Startpage, Mojeek, Google, Yahoo Search, Microsoft Bing, and Ecosia with 300ms debounced suggestions.
+4. Local-First Cross-Device Sync & Self-Service 2FA: Conflict detection surfacing Keep Local, Use Remote, and Merge per timestamp-mismatched record, backed by MariaDB `users`, `user_2fa_codes`, and `browsing_sync_items`, with `ON`/`OFF` 2FA toggles via `/api.php?action=toggle_2fa`. Password vault stays encrypted locally.
+5. Amnesic Panic Wipe: Instant session, tab, cookie, WebStorage, and local history purge.
+6. Paginated Live Tech News & GitHub Discovery: Live daily developer stories and trending GitHub repositories with pagination (`page`/`per_page`) and incremental expansion.
+7. Unified Support Ticket System & Webhooks: Web contact submissions (`POST /api.php?action=contact`) and inbound support emails (`POST /webhooks`) log into `silent_browser_support_tickets` with `#SB-XXXXXXXX` tracking and automated Hostinger SSL SMTP replies.
+
+## Contact & Legal
+- Publisher: Silent Bot LLC
+- Support & Security Email: support@silentbrowser.silentbot.online | silentbrowser@silentbot.online
+- Phone: +1 (530) 481-6886
+- Privacy Policy: https://browser.silentbot.online/privacy.html
+- Terms of Service: https://browser.silentbot.online/terms.html

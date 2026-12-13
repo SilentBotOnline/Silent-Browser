@@ -1,0 +1,104 @@
+name: Windows architecture build validation
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-architecture-validation.yml"
+  push:
+    branches: [main, "ci/**"]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-architecture-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows ${{ matrix.label }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: ia32
+            label: x86 (32-bit)
+          - arch: x64
+            label: x64
+          - arch: arm64
+            label: ARM64
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript checks
+        run: npm run typecheck
+
+      - name: Run unit & theme-sync tests
+        run: npm test
+
+      - name: Production application build
+        run: npm run build
+
+      - name: Rebuild native dependencies for target architecture
+        run: npx electron-builder install-app-deps --platform=win32 --arch=${{ matrix.arch }}
+
+      - name: Build NSIS installer and portable executable
+        run: npx electron-builder --win nsis portable --${{ matrix.arch }}
+
+      - name: Verify installer outputs and record SHA-256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $release = Join-Path $PWD "release"
+          $expected = @(
+            "SilentBrowser-Setup-$version-${{ matrix.arch }}.exe",
+            "SilentBrowser-Portable-$version-${{ matrix.arch }}.exe"
+          )
+          foreach ($name in $expected) {
+            $path = Join-Path $release $name
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Missing expected build output: $path"
+            }
+            $file = Get-Item -LiteralPath $path
+            if ($file.Length -lt 1MB) {
+              throw "Unexpectedly small executable: $name ($($file.Length) bytes)"
+            }
+          }
+          $expected | ForEach-Object {
+            $path = Join-Path $release $_
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $_" | Add-Content -LiteralPath (Join-Path $release "SHA256SUMS-${{ matrix.arch }}.txt")
+          }
+          Get-Content (Join-Path $release "SHA256SUMS-${{ matrix.arch }}.txt")
+
+      - name: Upload architecture artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: silent-browser-windows-${{ matrix.arch }}
+          path: |
+            desktop/release/SilentBrowser-Setup-*.exe
+            desktop/release/SilentBrowser-Portable-*.exe
+            desktop/release/SHA256SUMS-${{ matrix.arch }}.txt
+          if-no-files-found: error
+          retention-days: 14
