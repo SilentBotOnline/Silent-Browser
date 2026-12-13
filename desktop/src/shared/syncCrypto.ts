@@ -168,7 +168,7 @@ async function gzipBytes(input: Uint8Array): Promise<Uint8Array> {
   const writer = cs.writable.getWriter();
   // Node's Web Streams implementation rejects a bare ArrayBuffer here while
   // browsers accept it. Uint8Array is a portable BufferSource for both.
-  await writer.write(input);
+  await writer.write(input as unknown as BufferSource);
   await writer.close();
   const ab = await new Response(cs.readable).arrayBuffer();
   return new Uint8Array(ab);
@@ -183,7 +183,7 @@ async function gunzipBytes(input: Uint8Array): Promise<Uint8Array> {
   }
   const ds = new DecompressionStream('gzip');
   const writer = ds.writable.getWriter();
-  await writer.write(input);
+  await writer.write(input as unknown as BufferSource);
   await writer.close();
   const ab = await new Response(ds.readable).arrayBuffer();
   return new Uint8Array(ab);
