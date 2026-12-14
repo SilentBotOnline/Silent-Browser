@@ -1,0 +1,115 @@
+name: Windows architecture build validation
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-architecture-validation.yml"
+  push:
+    branches: [main, "ci/**"]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-architecture-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows ${{ matrix.label }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: ia32
+            label: x86 (32-bit)
+          - arch: x64
+            label: x64
+          - arch: arm64
+            label: ARM64
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      # The SilentBotOnline organization requires all `uses:` actions to be
+      # organization-owned and SHA-pinned. Clone with the runner's Git client
+      # so this validation remains runnable without third-party actions.
+      - name: Checkout source with Git
+        shell: pwsh
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $env:RUNNER_TEMP "silent-browser-source"
+          if (Test-Path -LiteralPath $source) {
+            Remove-Item -LiteralPath $source -Recurse -Force
+          }
+          $repo = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch $env:SOURCE_REF $repo $source
+          if ($LASTEXITCODE -ne 0) { throw "Git clone failed ($LASTEXITCODE)." }
+          robocopy $source $env:GITHUB_WORKSPACE /E /XD .git
+          if ($LASTEXITCODE -gt 7) { throw "Source copy failed ($LASTEXITCODE)." }
+          Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE ".git") -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
+      - name: Verify runner toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --version
+          npm --version
+          if ($LASTEXITCODE -ne 0) { throw "Node.js/npm are not available on windows-latest." }
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript checks
+        run: npm run typecheck
+
+      - name: Run unit and theme-sync tests
+        run: npm test
+
+      - name: Production application build
+        run: npm run build
+
+      - name: Rebuild native dependencies for target architecture
+        run: npx electron-builder install-app-deps --platform=win32 --arch=${{ matrix.arch }}
+
+      - name: Build NSIS installer and portable executable
+        run: npx electron-builder --win nsis portable --${{ matrix.arch }} --publish never
+
+      - name: Verify installer outputs and record SHA-256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $release = Join-Path $PWD "release"
+          $expected = @(
+            "SilentBrowser-Setup-$version-${{ matrix.arch }}.exe",
+            "SilentBrowser-Portable-$version-${{ matrix.arch }}.exe"
+          )
+          $sumPath = Join-Path $release "SHA256SUMS-${{ matrix.arch }}.txt"
+          if (Test-Path -LiteralPath $sumPath) { Remove-Item -LiteralPath $sumPath -Force }
+          foreach ($name in $expected) {
+            $path = Join-Path $release $name
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Missing expected build output: $path"
+            }
+            $file = Get-Item -LiteralPath $path
+            if ($file.Length -lt 1MB) {
+              throw "Unexpectedly small executable: $name ($($file.Length) bytes)"
+            }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name" | Add-Content -LiteralPath $sumPath
+          }
+          Get-Content -LiteralPath $sumPath
+          Write-Host "PASS: ${{ matrix.arch }} artifacts verified locally."
+          Write-Host "The files remain unsigned validation candidates; no release or deployment is published by this workflow."

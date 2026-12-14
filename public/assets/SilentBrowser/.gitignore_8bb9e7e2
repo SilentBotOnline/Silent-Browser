@@ -1,0 +1,170 @@
+Silent-Browser/
+├── .gitignore
+├── package.json
+├── electron-builder.yml
+├── tsconfig.json
+├── .env
+├── icon-set/
+│   ├── silent-browser.icns
+│   ├── silent-browser.ico
+│   ├── silent-browser.png
+│   ├── app-icon.svg
+│   └── splash-screen.png
+├── binaries/
+│   ├── tor/
+│   │   ├── tor.exe
+│   │   ├── tor-linux-64
+│   │   ├── tor-mac-arm64
+│   │   └── torrc-custom
+│   ├── i2p/
+│   │   ├── i2p-router.exe
+│   │   ├── i2p-router-linux
+│   │   └── i2p-router-mac
+│   ├── tails-vm/
+│   │   ├── tails.qcow2 (compressed)
+│   │   └── start-tails.js
+│   ├── vpn-clients/
+│   │   ├── mullvad-vpn
+│   │   └── wireguard-configs
+│   └── adblock/
+│       ├── ublock-filters/
+│       ├── ghostery-db/
+│       └── custom-filters/
+├── src/
+│   │
+│   ├── main/
+│   │   ├── index.ts
+│   │   ├── core/
+│   │   │   ├── MainController.ts
+│   │   │   ├── WindowManager.ts
+│   │   │   └── EventBus.ts
+│   │   ├── services/
+│   │   │   ├── TorService.ts
+│   │   │   ├── I2PService.ts
+│   │   │   ├── TailsVMService.ts
+│   │   │   ├── MullvadService.ts
+│   │   │   ├── BraveShieldService.ts
+│   │   │   ├── MultiEngineService.ts
+│   │   │   ├── NeuralPrivacyService.ts
+│   │   │   └── QuantumResistantService.ts
+│   │   ├── managers/
+│   │   │   ├── ViewManager.ts
+│   │   │   ├── SessionManager.ts
+│   │   │   ├── NetworkManager.ts
+│   │   │   ├── SecurityManager.ts
+│   │   │   ├── GridManager.ts
+│   │   │   └── AI_Manager.ts
+│   │   ├── protocols/
+│   │   │   ├── OnionProtocol.ts
+│   │   │   ├── I2PProtocol.ts
+│   │   │   ├── GeminiProtocol.ts
+│   │   │   └── ZeroNetProtocol.ts
+│   │   └── utils/
+│   │       ├── BinaryManager.ts
+│   │       ├── CryptoUtils.ts
+│   │       ├── ForensicCleaner.ts
+│   │       ├── MemoryProtector.ts
+│   │       └── PathResolver.ts
+│   │
+│   ├── preload/
+│   │   ├── main-preload.ts
+│   │   ├── security/
+│   │   │   ├── FingerprintSpoofer.ts
+│   │   │   ├── CanvasNoiseInjector.ts
+│   │   │   ├── AudioFingerprintBlocker.ts
+│   │   │   ├── WebGLRandomizer.ts
+│   │   │   └── FontMasking.ts
+│   │   └── privacy/
+│   │       ├── AdBlockerCore.ts
+│   │       ├── TrackerDetector.ts
+│   │       ├── CookieSanitizer.ts
+│   │       └── LocalStorageGuard.ts
+│   │
+│   ├── renderer/
+│   │   ├── index.html
+│   │   ├── main.tsx
+│   │   ├── styles/
+│   │   │   ├── main.scss
+│   │   │   ├── themes/
+│   │   │   │   ├── dark-theme.scss
+│   │   │   │   ├── matrix-theme.scss
+│   │   │   │   └── futuristic-theme.scss
+│   │   │   └── animations.scss
+│   │   ├── components/
+│   │   │   ├── Layout/
+│   │   │   │   ├── Dashboard.tsx
+│   │   │   │   ├── MainWindow.tsx
+│   │   │   │   └── GridContainer.tsx
+│   │   │   ├── Navigation/
+│   │   │   │   ├── Omnibox.tsx
+│   │   │   │   ├── QuantumOmnibox.tsx
+│   │   │   │   ├── Sidebar.tsx
+│   │   │   │   └── TabManager.tsx
+│   │   │   ├── BrowserViews/
+│   │   │   │   ├── TorView.tsx
+│   │   │   │   ├── I2PView.tsx
+│   │   │   │   ├── TailsView.tsx
+│   │   │   │   ├── MullvadView.tsx
+│   │   │   │   ├── BraveView.tsx
+│   │   │   │   └── MultiView.tsx
+│   │   │   ├── Security/
+│   │   │   │   ├── ThreatIndicator.tsx
+│   │   │   │   ├── PrivacyDashboard.tsx
+│   │   │   │   ├── FirewallMonitor.tsx
+│   │   │   │   └── AI_Guard.tsx
+│   │   │   └── UI/
+│   │   │       ├── HolographicButton.tsx
+│   │   │       ├── NeuralNetworkVisualizer.tsx
+│   │   │       ├── DataStream.tsx
+│   │   │       └── VoiceControl.tsx
+│   │   ├── store/
+│   │   │   ├── index.ts
+│   │   │   ├── slices/
+│   │   │   │   ├── browserSlice.ts
+│   │   │   │   ├── securitySlice.ts
+│   │   │   │   ├── uiSlice.ts
+│   │   │   │   └── aiSlice.ts
+│   │   │   └── hooks.ts
+│   │   ├── hooks/
+│   │   │   ├── useMultiBrowser.ts
+│   │   │   ├── usePrivacyMonitor.ts
+│   │   │   └── useAI_Assistant.ts
+│   │   └── ai/
+│   │       ├── PrivacyAgent.ts
+│   │       ├── ThreatPredictor.ts
+│   │       └── BehavioralAnalyzer.ts
+│   │
+│   ├── shared/
+│   │   ├── types.ts
+│   │   ├── channels.ts
+│   │   ├── constants.ts
+│   │   └── enums.ts
+│   │
+│   └── assets/
+│       ├── icons/
+│       ├── sounds/
+│       ├── 3d-models/
+│       └── neural-networks/
+│
+├── scripts/
+│   ├── build-all.js
+│   ├── package-builder.js
+│   ├── installer-generator.js
+│   └── post-install.js
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── SECURITY.md
+│   └── DEVELOPER.md
+│
+├── configs/
+│   ├── electron-config.json
+│   ├── security-config.json
+│   └── ai-config.json
+│
+└── dist/

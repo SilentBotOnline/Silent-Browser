@@ -1,0 +1,243 @@
+appId: com.silent.browser
+productName: Silent Browser
+copyright: Copyright © 2023-2030 Silent Browser Foundation
+directories:
+  output: release/${version}
+  buildResources: build
+
+files:
+  - "dist/**/*"
+  - "node_modules/**/*"
+  - "binaries/**/*"
+  - "package.json"
+  - "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}"
+  - "!**/node_modules/.bin"
+  - "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
+  - "!.editorconfig"
+  - "!**/._*"
+  - "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}"
+  - "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}"
+  - "!**/{appveyor.yml,.travis.yml,circle.yml}"
+  - "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}"
+
+extraResources:
+  - "binaries/**"
+  - "configs/**"
+  - "assets/**"
+  - "!**/source"
+  - "!**/*.map"
+
+asar: true
+asarUnpack:
+  - "binaries/**"
+  - "node_modules/@tensorflow/tfjs-node/**"
+  - "node_modules/sharp/**"
+
+extraMetadata:
+  main: dist/main/index.js
+
+fileAssociations:
+  - ext: html
+    name: HTML Document
+    role: Viewer
+  - ext: htm
+    name: HTML Document
+    role: Viewer
+  - ext: onion
+    name: Onion Site
+    role: Viewer
+  - ext: i2p
+    name: I2P Site
+    role: Viewer
+
+protocols:
+  - name: Silent Browser
+    schemes:
+      - silent
+      - onion
+      - i2p
+      - dat
+      - ipfs
+
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: true
+
+mac:
+  category: public.app-category.productivity
+  icon: icon-set/silent-browser.icns
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+    - target: mas
+      arch:
+        - arm64
+        - x64
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: "Camera access required for augmented reality features and visual search"
+    NSMicrophoneUsageDescription: "Microphone access required for voice commands and audio analysis"
+    NSDocumentsFolderUsageDescription: "Required to save downloaded files and browsing data"
+    NSDownloadsFolderUsageDescription: "Required to save downloaded files"
+    CFBundleURLTypes:
+      - CFBundleURLSchemes:
+          - silent
+          - onion
+          - i2p
+    LSApplicationCategoryType: "public.app-category.networking"
+    LSUIElement: false
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  notarize: true
+
+dmg:
+  contents:
+    - x: 130
+      y: 220
+      type: file
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+  background: build/background.png
+  iconSize: 128
+  window:
+    width: 540
+    height: 380
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - ia32
+    - target: msi
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: icon-set/silent-browser.ico
+  publisherName: "Silent Browser Foundation"
+  certificateFile: ${CERTIFICATE_FILE}
+  certificatePassword: ${CERTIFICATE_PASSWORD}
+  rfc3161TimeStampServer: "http://timestamp.digicert.com"
+  signAndEditExecutable: true
+  signDlls: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: "Silent Browser"
+  menuCategory: true
+  installerIcon: icon-set/silent-browser.ico
+  uninstallerIcon: icon-set/silent-browser.ico
+  installerHeader: build/installer-header.bmp
+  installerSidebar: build/installer-sidebar.bmp
+  uninstallerSidebar: build/installer-sidebar.bmp
+  include: build/installer.nsh
+  script: build/installer.nsi
+
+portable:
+  artifactName: "SilentBrowser-Portable-${version}.exe"
+  splashImage: build/splash.bmp
+  useZip: true
+
+msi:
+  upgradeCode: "A1234567-B8CD-4E4F-A1B2-C3D4E5F67890"
+  oneClick: false
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+        - arm64
+    - target: deb
+      arch:
+        - x64
+        - arm64
+    - target: rpm
+      arch:
+        - x64
+    - target: snap
+      arch:
+        - x64
+      publish:
+        - provider: snapStore
+          repo: silent-browser
+  icon: icon-set/silent-browser.png
+  category: "Network;WebBrowser;"
+  packageCategory: "web"
+  maintainer: "Silent Browser Team <team@silentbrowser.org>"
+  synopsis: "Ultimate Privacy Browser for 2030"
+  description: |
+    Silent Browser is the world's most advanced privacy platform.
+    It unifies Tor, I2P, Tails, Mullvad, and Brave technologies
+    into a single, seamless interface with AI-powered security.
+    Features include quantum-resistant encryption, neural network
+    privacy, and multi-engine simultaneous browsing.
+  mimeTypes:
+    - "text/html"
+    - "application/xhtml+xml"
+    - "x-scheme-handler/onion"
+    - "x-scheme-handler/i2p"
+    - "x-scheme-handler/silent"
+  desktop:
+    Name: "Silent Browser"
+    Comment: "Ultimate Privacy Browser"
+    Keywords: "browser;privacy;security;tor;i2p;anonymous"
+    StartupNotify: "true"
+    StartupWMClass: "Silent-Browser"
+
+appImage:
+  license: "LICENSE"
+  systemIntegration: "ask"
+
+snap:
+  confinement: strict
+  grade: stable
+  summary: "Ultimate Privacy Browser"
+  description: "The world's most advanced privacy browser with AI security"
+  plugs:
+    - browser-support
+    - network
+    - network-bind
+    - removable-media
+    - home
+    - x11
+    - opengl
+    - pulseaudio
+    - camera
+    - audio-playback
+    - audio-record
+  layouts:
+    /usr/share/applications:
+      bind: $SNAP/usr/share/applications
+    /usr/share/icons:
+      bind: $SNAP/usr/share/icons
+  environment:
+    DISABLE_WAYLAND: "1"
+
+publish:
+  provider: github
+  owner: silent-browser
+  repo: silent-browser
+  releaseType: release
+  publishAutoUpdate: true
+
+afterSign: scripts/notarize.js
+
+generateUpdatesFilesForAllChannels: true
+
+artifactName: "${productName}-${version}-${os}-${arch}.${ext}"

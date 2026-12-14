@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import android.graphics.Color
 import android.webkit.WebView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -11,13 +10,23 @@ enum class SilentThemeMode(
     val surfaceHex: String,
     val surfaceColorInt: Int
 ) {
-    WHITE("white", false, "#FFFFFF", Color.WHITE),
-    BLACK("black", true, "#000000", Color.BLACK),
-    MIDNIGHT("midnight", true, "#0B1120", Color.parseColor("#0B1120"));
+    WHITE("white", false, "#FFFFFF", 0xFFFFFFFF.toInt()),
+    BLACK("black", true, "#000000", 0xFF000000.toInt()),
+    MIDNIGHT("midnight", true, "#0B1120", 0xFF0B1120.toInt());
 
     companion object {
-        fun fromKey(key: String?): SilentThemeMode =
-            entries.firstOrNull { it.key.equals(key?.trim(), ignoreCase = true) } ?: MIDNIGHT
+        fun fromKey(key: String?): SilentThemeMode = when (key?.trim()?.lowercase()) {
+            "white", "light" -> WHITE
+            "black", "dark", "obsidian_mint" -> BLACK
+            "midnight", "quantum_violet" -> MIDNIGHT
+            else -> entries.firstOrNull { it.key.equals(key?.trim(), ignoreCase = true) } ?: MIDNIGHT
+        }
+
+        fun fromPreset(preset: AppThemePreset): SilentThemeMode = when (preset.mode) {
+            BrowserThemeMode.WHITE -> WHITE
+            BrowserThemeMode.BLACK -> BLACK
+            BrowserThemeMode.MIDNIGHT -> MIDNIGHT
+        }
     }
 }
 
@@ -28,27 +37,31 @@ object WebViewThemeSyncHelper {
      * so every search page and website matches the user's selected theme without white flashes.
      */
     fun applyTheme(webView: WebView, theme: SilentThemeMode) {
-        // 1. Prevent initial white flash before first paint
-        webView.setBackgroundColor(theme.surfaceColorInt)
+        try {
+            // 1. Prevent initial white flash before first paint
+            webView.setBackgroundColor(theme.surfaceColorInt)
 
-        val settings = webView.settings
+            val settings = webView.settings
 
-        // 2. Modern AndroidX Algorithmic Darkening (Android 10+ / WebView 105+)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-            WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, theme.isDark)
+            // 2. Modern AndroidX Algorithmic Darkening (Android 10+ / WebView 105+)
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, theme.isDark)
+            }
+
+            // 3. Legacy Force Dark fallback for older WebView runtimes
+            @Suppress("DEPRECATION")
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(
+                    settings,
+                    if (theme.isDark) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF
+                )
+            }
+
+            // 4. Synchronize active DOM color-scheme immediately
+            injectColorSchemeCss(webView, theme)
+        } catch (_: Throwable) {
+            // Ignore if WebView renderer is tearing down or being replaced
         }
-
-        // 3. Legacy Force Dark fallback for older WebView runtimes
-        @Suppress("DEPRECATION")
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-            WebSettingsCompat.setForceDark(
-                settings,
-                if (theme.isDark) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF
-            )
-        }
-
-        // 4. Synchronize active DOM color-scheme immediately
-        injectColorSchemeCss(webView, theme)
     }
 
     /**
@@ -83,6 +96,10 @@ object WebViewThemeSyncHelper {
             })();
         """.trimIndent()
 
-        webView.evaluateJavascript(js, null)
+        try {
+            webView.evaluateJavascript(js, null)
+        } catch (_: Throwable) {
+            // Ignore if WebView renderer has exited or been destroyed
+        }
     }
 }
