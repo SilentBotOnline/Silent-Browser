@@ -366,6 +366,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('panic:wipe', async () => {
     const clearedAt = tabManager ? await tabManager.panicWipe() : Date.now();
+    dbService.lockVault();
     adblockerService.resetCounts();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('panic:wiped', { clearedAt });
@@ -392,6 +393,16 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('vault:list', () => dbService.listVaultEntries());
+
+  ipcMain.handle('vault:status', () => dbService.getVaultStatus());
+
+  ipcMain.handle('vault:unlock', (_event, passphrase: string, confirmation?: string) => {
+    return dbService.unlockVault(String(passphrase), confirmation == null ? undefined : String(confirmation));
+  });
+
+  ipcMain.handle('vault:lock', () => {
+    dbService.lockVault();
+  });
 
   ipcMain.handle('vault:reveal', (_event, id: number) => {
     return dbService.revealVaultPassword(Number(id));

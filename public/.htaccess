@@ -54,7 +54,11 @@ DirectoryIndex index.php index.html
 
     # 8. Clean extensionless routes for Webhooks, QR Sync Relay, API, and Search (preserves POST & query strings)
     RewriteRule ^webhooks/?$ webhooks.php [L,QSA]
-    RewriteRule ^api/sync/?(.*)$ api/sync.php?route=$1 [L,QSA]
+    # Keep the physical PHP endpoint out of the extensionless relay route.
+    # The boundary is intentional: /api/sync.php must execute the endpoint so
+    # its JSON action can be read, while /api/sync/<route> may still be routed.
+    RewriteRule ^api/sync\.php$ - [L]
+    RewriteRule ^api/sync(?:/(.*))?/?$ api/sync.php?route=$1 [L,QSA]
     RewriteRule ^api/?$ api.php [L,QSA]
     RewriteRule ^search/?$ search.php [L,QSA]
 

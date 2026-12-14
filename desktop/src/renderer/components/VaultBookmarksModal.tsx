@@ -11,11 +11,14 @@ interface VaultBookmarksModalProps {
   bookmarks: BookmarkRecord[];
   history: HistoryRecord[];
   vaultEntries: VaultDisplayEntry[];
+  vaultConfigured: boolean;
   lastSyncedAt?: number | null;
   onOpenUrl: (url: string) => void;
   onDeleteBookmark: (id: number) => Promise<void>;
   onClearHistory: () => Promise<void>;
   onSaveVaultEntry: (origin: string, username: string, password: string) => Promise<void>;
+  onUnlockVault: (passphrase: string, confirmation?: string) => Promise<void>;
+  onLockVault: () => Promise<void>;
   onRevealVaultPassword: (id: number) => Promise<string>;
   onDeleteVaultEntry: (id: number) => Promise<void>;
   onClose: () => void;
@@ -26,11 +29,14 @@ export const VaultBookmarksModal: React.FC<VaultBookmarksModalProps> = ({
   bookmarks,
   history,
   vaultEntries,
+  vaultConfigured,
   lastSyncedAt,
   onOpenUrl,
   onDeleteBookmark,
   onClearHistory,
   onSaveVaultEntry,
+  onUnlockVault,
+  onLockVault,
   onRevealVaultPassword,
   onDeleteVaultEntry,
   onClose,
@@ -48,18 +54,30 @@ export const VaultBookmarksModal: React.FC<VaultBookmarksModalProps> = ({
   // Vault Master Password Lock & Fade-in Animation State
   const [isVaultLocked, setIsVaultLocked] = useState(true);
   const [masterPassInput, setMasterPassInput] = useState('');
+  const [masterPassConfirmation, setMasterPassConfirmation] = useState('');
   const [masterPassError, setMasterPassError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleUnlockVault = (e: React.FormEvent): void => {
+  const handleUnlockVault = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!masterPassInput || masterPassInput.length < 4) {
-      setMasterPassError('Passphrase must be at least 4 characters.');
+    if (!masterPassInput || masterPassInput.length < 8) {
+      setMasterPassError('Passphrase must be at least 8 characters.');
       return;
     }
-    setMasterPassError(null);
-    setIsVaultLocked(false);
+    if (!vaultConfigured && masterPassInput !== masterPassConfirmation) {
+      setMasterPassError('Passphrases do not match.');
+      return;
+    }
+    try {
+      await onUnlockVault(masterPassInput, vaultConfigured ? undefined : masterPassConfirmation);
+      setMasterPassError(null);
+      setIsVaultLocked(false);
+      setMasterPassInput('');
+      setMasterPassConfirmation('');
+    } catch (err) {
+      setMasterPassError(err instanceof Error ? err.message : 'Unable to unlock the vault.');
+    }
   };
 
   const handleSaveVault = async (e: React.FormEvent): Promise<void> => {
@@ -293,13 +311,15 @@ export const VaultBookmarksModal: React.FC<VaultBookmarksModalProps> = ({
 
           {tab === 'vault' && (
             isVaultLocked ? (
-              <form onSubmit={handleUnlockVault} style={{ display: 'grid', gap: 12, padding: '24px 12px', textAlign: 'center' }}>
+              <form onSubmit={(e) => void handleUnlockVault(e)} style={{ display: 'grid', gap: 12, padding: '24px 12px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}>
                   <KeyRound size={32} color="var(--brand)" />
                 </div>
                 <h3 style={{ fontSize: 15, fontWeight: 700 }}>Unlock Password Vault</h3>
                 <p style={{ fontSize: 12, color: 'var(--muted)', maxWidth: 360, margin: '0 auto' }}>
-                  Enter your master encryption passphrase to unlock stored credentials and manage encrypted vault items.
+                  {vaultConfigured
+                    ? 'Enter the vault passphrase to authorize credential access in the protected main process.'
+                    : 'Create a vault passphrase. It will be required before any credential can be saved, revealed, or deleted.'}
                 </p>
                 <div style={{ maxWidth: 320, width: '100%', margin: '0 auto', display: 'grid', gap: 8 }}>
                   <input
@@ -311,13 +331,23 @@ export const VaultBookmarksModal: React.FC<VaultBookmarksModalProps> = ({
                     autoFocus
                     required
                   />
+                  {!vaultConfigured && (
+                    <input
+                      type="password"
+                      className="field-input"
+                      placeholder="Confirm Passphrase…"
+                      value={masterPassConfirmation}
+                      onChange={(e) => setMasterPassConfirmation(e.target.value)}
+                      required
+                    />
+                  )}
                   {masterPassError && (
                     <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>
                       {masterPassError}
                     </div>
                   )}
                   <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
-                    Unlock Vault
+                    {vaultConfigured ? 'Unlock Vault' : 'Configure Vault'}
                   </button>
                 </div>
               </form>
@@ -332,8 +362,11 @@ export const VaultBookmarksModal: React.FC<VaultBookmarksModalProps> = ({
                       type="button"
                       className="btn btn-secondary btn-sm"
                       onClick={() => {
+                        void onLockVault();
                         setIsVaultLocked(true);
                         setMasterPassInput('');
+                        setMasterPassConfirmation('');
+                        setRevealedPasswords({});
                       }}
                     >
                       Lock Vault

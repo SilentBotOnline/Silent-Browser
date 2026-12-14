@@ -434,6 +434,13 @@ export interface ElectronAPI {
 
   // Encrypted Vault
   listVault: () => Promise<VaultDisplayEntry[]>;
+  getVaultStatus: () => Promise<{ configured: boolean; unlocked: boolean }>;
+  unlockVault: (passphrase: string, confirmation?: string) => Promise<{
+    configured: boolean;
+    unlocked: boolean;
+    requiresSetup: boolean;
+  }>;
+  lockVault: () => Promise<void>;
   revealVaultPassword: (id: number) => Promise<string>;
   saveVaultEntry: (origin: string, username: string, password: string, notes?: string) => Promise<VaultDisplayEntry>;
   deleteVaultEntry: (id: number) => Promise<void>;

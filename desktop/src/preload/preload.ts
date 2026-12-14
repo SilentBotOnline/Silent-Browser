@@ -59,6 +59,9 @@ const electronAPI: ElectronAPI = {
   clearHistory: () => ipcRenderer.invoke('history:clear'),
 
   listVault: () => ipcRenderer.invoke('vault:list'),
+  getVaultStatus: () => ipcRenderer.invoke('vault:status'),
+  unlockVault: (passphrase: string, confirmation?: string) => ipcRenderer.invoke('vault:unlock', passphrase, confirmation),
+  lockVault: () => ipcRenderer.invoke('vault:lock'),
   revealVaultPassword: (id: number) => ipcRenderer.invoke('vault:reveal', id),
   saveVaultEntry: (origin: string, username: string, password: string, notes?: string) =>
     ipcRenderer.invoke('vault:save', origin, username, password, notes),

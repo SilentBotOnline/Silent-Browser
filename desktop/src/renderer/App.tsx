@@ -92,6 +92,7 @@ export const App: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [vaultEntries, setVaultEntries] = useState<VaultDisplayEntry[]>([]);
+  const [vaultConfigured, setVaultConfigured] = useState(false);
 
   const [activeModal, setActiveModal] = useState<'none' | 'settings' | 'sync' | 'qr_sync' | 'vault' | 'workspace'>('none');
   const [chromeDropdownOpen, setChromeDropdownOpen] = useState(false);
@@ -115,9 +116,11 @@ export const App: React.FC = () => {
       window.electronAPI.listHistory(150),
       window.electronAPI.listVault(),
     ]);
+    const vaultStatus = await window.electronAPI.getVaultStatus();
     setBookmarks(bms);
     setHistory(hist);
     setVaultEntries(vault);
+    setVaultConfigured(vaultStatus.configured);
   }, []);
 
   // Auto-Lock Vault Inactivity Timer
@@ -129,6 +132,7 @@ export const App: React.FC = () => {
     const resetTimer = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
+        void window.electronAPI.lockVault();
         setActiveModal((prev) => (prev === 'vault' ? 'none' : prev));
         showToast('Password vault auto-locked due to inactivity.');
       }, timeoutMs);
@@ -554,6 +558,7 @@ export const App: React.FC = () => {
           bookmarks={bookmarks}
           history={history}
           vaultEntries={vaultEntries}
+          vaultConfigured={vaultConfigured}
           lastSyncedAt={account.lastSyncedAt}
           onOpenUrl={(url) => void window.electronAPI.navigate(url)}
           onDeleteBookmark={async (id) => {
@@ -568,12 +573,22 @@ export const App: React.FC = () => {
             await window.electronAPI.saveVaultEntry(origin, username, password);
             await refreshLibraryData();
           }}
+          onUnlockVault={async (passphrase, confirmation) => {
+            await window.electronAPI.unlockVault(passphrase, confirmation);
+            setVaultConfigured(true);
+          }}
+          onLockVault={async () => {
+            await window.electronAPI.lockVault();
+          }}
           onRevealVaultPassword={(id) => window.electronAPI.revealVaultPassword(id)}
           onDeleteVaultEntry={async (id) => {
             await window.electronAPI.deleteVaultEntry(id);
             await refreshLibraryData();
           }}
-          onClose={() => setActiveModal('none')}
+          onClose={() => {
+            void window.electronAPI.lockVault();
+            setActiveModal('none');
+          }}
         />
       )}
 

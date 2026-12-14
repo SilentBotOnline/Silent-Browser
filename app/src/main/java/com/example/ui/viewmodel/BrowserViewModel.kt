@@ -894,16 +894,28 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 File(item.downloadPath).apply { mkdirs() }
             }
-            val safeName = DownloadManagerEngine.sanitizeFileName(item.fileName, item.mimeType)
-            val partFile = File(localStagingDir, "$safeName.part")
+            val requestedName = DownloadManagerEngine.sanitizeFileName(item.fileName, item.mimeType)
+            val safeName = if (resumeFromPartial) {
+                requestedName
+            } else {
+                DownloadManagerEngine.reserveFileName(localStagingDir, requestedName, item.id)
+            }
+            val transferDir = DownloadManagerEngine.downloadStagingDirectory(localStagingDir, item.id).apply { mkdirs() }
+            val partFile = File(transferDir, "$safeName.part")
             val existingBytes = if (resumeFromPartial && partFile.exists()) partFile.length() else 0L
             var lastNotifMs = 0L
+
+            // Publish the reserved name before the network request starts so
+            // pause/cancel/delete actions operate on the same transfer identity.
+            _downloads.value = _downloads.value.map {
+                if (it.id == item.id) it.copy(fileName = safeName) else it
+            }
 
             try {
                 var resolvedMimeType = item.mimeType
                 val (finalFile, sha256Hex) = SilentDownloadWorker.streamHttpDownload(
                     item = item.copy(fileName = safeName),
-                    localDestDir = localStagingDir,
+                    localDestDir = transferDir,
                     existingBytes = existingBytes,
                     resumeFromPartial = resumeFromPartial,
                     onHeadersResolved = { totalBytes, resolvedMime ->
@@ -949,10 +961,21 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
                 if (!isActive) return@safeLaunch
 
+                // Move the completed file out of the per-download staging
+                // directory into the reserved, collision-free destination.
+                val destinationFile = File(localStagingDir, safeName)
+                if (finalFile.absolutePath != destinationFile.absolutePath) {
+                    if (destinationFile.exists()) destinationFile.delete()
+                    if (!finalFile.renameTo(destinationFile)) {
+                        finalFile.copyTo(destinationFile, overwrite = true)
+                        finalFile.delete()
+                    }
+                }
+
                 val exportedSafUri = if (isSafTarget) {
                     DownloadManagerEngine.copyFileToSafTree(
                         context = appContext,
-                        localFile = finalFile,
+                        localFile = destinationFile,
                         treeUriString = item.downloadPath,
                         mimeType = resolvedMimeType,
                         fileName = safeName
@@ -968,8 +991,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             fileName = safeName,
                             downloadPath = localStagingDir.absolutePath,
-                            downloadedBytes = finalFile.length(),
-                            totalBytes = finalFile.length(),
+                            downloadedBytes = destinationFile.length(),
+                            totalBytes = destinationFile.length(),
                             status = DownloadStatus.COMPLETED,
                             speedKbps = 0.0,
                             mimeType = resolvedMimeType,
@@ -979,7 +1002,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         )
                     } else it
                 }
-                appendTerminal("Download completed: $safeName (${finalFile.length()} bytes, SHA-256: ${sha256Hex.take(12)}...)", "SUCCESS")
+                appendTerminal("Download completed: $safeName (${destinationFile.length()} bytes, SHA-256: ${sha256Hex.take(12)}...)", "SUCCESS")
                 PermissionOnboardingManager.notifyDownloadComplete(appContext, safeName, shaPreview)
                 if (shaPreview != null) {
                     _downloadSnackbarEvent.value = DownloadSnackbarEvent(
@@ -995,8 +1018,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 _downloads.value = _downloads.value.map {
                     if (it.id == item.id) it.copy(status = DownloadStatus.FAILED, speedKbps = 0.0, errorMessage = errMsg) else it
                 }
-                appendTerminal("Download error (${item.fileName}): $errMsg", "ERROR")
+                appendTerminal("Download error ($safeName): $errMsg", "ERROR")
             } finally {
+                DownloadManagerEngine.releaseFileName(localStagingDir, safeName, item.id)
                 downloadJobs.remove(item.id)
             }
         }
@@ -1356,7 +1380,15 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         downloadJobs.remove(id)?.cancel()
         val target = _downloads.value.find { it.id == id }
         if (target != null) {
-            runCatching { File(target.downloadPath, "${target.fileName}.part").delete() }
+            val baseDir = if (target.downloadPath.startsWith("content://", ignoreCase = true)) {
+                File(defaultDownloadDir)
+            } else {
+                File(target.downloadPath)
+            }
+            runCatching {
+                DownloadManagerEngine.downloadStagingDirectory(baseDir, target.id).deleteRecursively()
+                File(baseDir, "${target.fileName}.part").delete()
+            }
         }
         _downloads.value = _downloads.value.map {
             if (it.id == id) it.copy(status = DownloadStatus.CANCELLED, speedKbps = 0.0) else it
@@ -1369,8 +1401,14 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val target = _downloads.value.find { it.id == id }
         if (target != null) {
             runCatching {
-                File(target.downloadPath, "${target.fileName}.part").delete()
-                File(target.downloadPath, target.fileName).delete()
+                val baseDir = if (target.downloadPath.startsWith("content://", ignoreCase = true)) {
+                    File(defaultDownloadDir)
+                } else {
+                    File(target.downloadPath)
+                }
+                DownloadManagerEngine.downloadStagingDirectory(baseDir, target.id).deleteRecursively()
+                File(baseDir, "${target.fileName}.part").delete()
+                File(baseDir, target.fileName).delete()
             }
         }
         _downloads.value = _downloads.value.filter { it.id != id }

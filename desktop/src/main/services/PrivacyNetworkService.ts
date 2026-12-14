@@ -59,6 +59,11 @@ export class PrivacyNetworkService {
   };
 
   private attachedSessions = new WeakSet<Session>();
+  // Keep a strong reference to every profile session that has been created so
+  // a proxy change also reaches tabs whose WebContentsView already exists.
+  // Electron sessions are long-lived for the lifetime of the app, so this set
+  // is bounded by the number of profiles opened in the current process.
+  private trackedSessions = new Set<Session>();
   private sessionProfiles = new WeakMap<Session, string>();
   private onStatsChanged: ((stats: ShieldStats) => void) | null = null;
   private adblockerService: AdblockerService | null = null;
@@ -211,6 +216,7 @@ export class PrivacyNetworkService {
   }
 
   async applyProxyToSession(targetSession: Session): Promise<void> {
+    this.trackedSessions.add(targetSession);
     const stored = this.configStore.getStoredProxyConfig();
     const proxyCfg = this.buildElectronProxyConfig(stored);
     await targetSession.setProxy(proxyCfg);
@@ -223,6 +229,7 @@ export class PrivacyNetworkService {
       session.defaultSession,
       session.fromPartition('persist:silent-session'),
       session.fromPartition('silent-incognito'),
+      ...this.trackedSessions,
       ...extraSessions,
     ]);
     await Promise.all(Array.from(sessions).map((ses) => ses.setProxy(proxyCfg)));

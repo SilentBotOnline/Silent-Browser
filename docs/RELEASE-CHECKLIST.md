@@ -1,5 +1,7 @@
 # Release checklist and API contract
 
+> Historical checklist. The current verified status and release matrix are maintained in [PRODUCTION-AUDIT-2026-12-15.md](PRODUCTION-AUDIT-2026-12-15.md).
+
 The status endpoint in public/api.php is GET /api.php?action=status. The current release endpoint is GET /api.php?action=releases. Check both in staging and confirm JSON content types and expected fields before cutover.
 
 ## Current release metadata requiring reconciliation

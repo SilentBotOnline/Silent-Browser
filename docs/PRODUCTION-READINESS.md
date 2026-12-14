@@ -1,5 +1,7 @@
 # Silent Browser production readiness
 
+> Historical snapshot. Use [PRODUCTION-AUDIT-2026-12-15.md](PRODUCTION-AUDIT-2026-12-15.md) for the current PR #16, source/live parity, signing, database and Hostinger gate status.
+
 This document is a readiness plan for https://silentbrowser.silentbot.online/. It does not authorize production deployment, database changes, public release, or PR merge.
 
 ## State verified

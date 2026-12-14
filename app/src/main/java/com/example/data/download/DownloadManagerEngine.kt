@@ -59,6 +59,54 @@ data class DownloadSnackbarEvent(
 object DownloadManagerEngine {
 
     private val SAFE_NAME_REGEX = Regex("[^A-Za-z0-9._-]")
+    private val filenameReservations = mutableMapOf<String, MutableMap<String, String>>()
+
+    /**
+     * Reserve a destination name for one download. The reservation is process
+     * local and synchronized, while the existence check also protects files
+     * left by an earlier app run. Transfers themselves use a per-download
+     * staging directory, so duplicate names never share a .part file.
+     */
+    @Synchronized
+    fun reserveFileName(directory: File, requestedName: String, downloadId: String): String {
+        val cleanName = sanitizeFileName(requestedName)
+        val directoryKey = runCatching { directory.canonicalPath }.getOrDefault(directory.absolutePath)
+        val reservations = filenameReservations.getOrPut(directoryKey) { mutableMapOf() }
+        var candidate = cleanName
+        var suffix = 1
+        while (true) {
+            val owner = reservations[candidate]
+            if (!File(directory, candidate).exists() && (owner == null || owner == downloadId)) {
+                reservations[candidate] = downloadId
+                return candidate
+            }
+            candidate = addCollisionSuffix(cleanName, suffix++)
+        }
+    }
+
+    @Synchronized
+    fun releaseFileName(directory: File, fileName: String, downloadId: String) {
+        val directoryKey = runCatching { directory.canonicalPath }.getOrDefault(directory.absolutePath)
+        val reservations = filenameReservations[directoryKey] ?: return
+        if (reservations[fileName] == downloadId) {
+            reservations.remove(fileName)
+        }
+        if (reservations.isEmpty()) filenameReservations.remove(directoryKey)
+    }
+
+    fun downloadStagingDirectory(directory: File, downloadId: String): File {
+        val cleanId = downloadId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "download" }
+        return File(File(directory, ".silent-browser-downloads"), cleanId)
+    }
+
+    private fun addCollisionSuffix(fileName: String, suffix: Int): String {
+        val extensionIndex = fileName.lastIndexOf('.')
+        return if (extensionIndex > 0 && extensionIndex < fileName.lastIndex) {
+            "${fileName.substring(0, extensionIndex)} ($suffix)${fileName.substring(extensionIndex)}"
+        } else {
+            "$fileName ($suffix)"
+        }
+    }
 
     fun sanitizeFileName(raw: String, fallbackMime: String? = null): String {
         var clean = raw.trim()

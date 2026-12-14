@@ -32,6 +32,7 @@ import { log } from '../utils/logger';
 
 export class DatabaseService {
   private db: Database.Database | null = null;
+  private vaultUnlocked = false;
 
   initialize(): void {
     if (this.db) return;
@@ -64,6 +65,13 @@ export class DatabaseService {
         username TEXT NOT NULL,
         encrypted_password TEXT NOT NULL,
         notes TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS vault_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        passphrase_salt TEXT NOT NULL,
+        passphrase_hash TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
 
@@ -355,6 +363,56 @@ export class DatabaseService {
     this.getConn().prepare('DELETE FROM history').run();
   }
 
+  getVaultStatus(): { configured: boolean; unlocked: boolean } {
+    const configured = Boolean(this.getConn().prepare('SELECT 1 FROM vault_settings WHERE id = 1').get());
+    return { configured, unlocked: configured && this.vaultUnlocked };
+  }
+
+  unlockVault(passphrase: string, confirmation?: string): { configured: boolean; unlocked: boolean; requiresSetup: boolean } {
+    if (typeof passphrase !== 'string' || passphrase.length < 8) {
+      throw new Error('Vault passphrase must be at least 8 characters.');
+    }
+
+    const conn = this.getConn();
+    const existing = conn
+      .prepare('SELECT passphrase_salt, passphrase_hash FROM vault_settings WHERE id = 1')
+      .get() as { passphrase_salt: string; passphrase_hash: string } | undefined;
+
+    if (!existing) {
+      if (confirmation !== passphrase) {
+        throw new Error('Enter the same passphrase twice to configure the vault.');
+      }
+      const salt = crypto.randomBytes(16);
+      const hash = crypto.scryptSync(passphrase, salt, 32);
+      conn
+        .prepare(
+          `INSERT INTO vault_settings (id, passphrase_salt, passphrase_hash, updated_at)
+           VALUES (1, ?, ?, ?)`
+        )
+        .run(salt.toString('base64'), hash.toString('base64'), Date.now());
+    } else {
+      const salt = Buffer.from(existing.passphrase_salt, 'base64');
+      const expected = Buffer.from(existing.passphrase_hash, 'base64');
+      const actual = crypto.scryptSync(passphrase, salt, expected.length);
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        throw new Error('Incorrect vault passphrase.');
+      }
+    }
+
+    this.vaultUnlocked = true;
+    return { configured: true, unlocked: true, requiresSetup: !existing };
+  }
+
+  lockVault(): void {
+    this.vaultUnlocked = false;
+  }
+
+  private requireVaultUnlocked(): void {
+    if (!this.vaultUnlocked) {
+      throw new Error('Unlock the password vault before managing credentials.');
+    }
+  }
+
   listVaultEntries(): VaultDisplayEntry[] {
     const rows = this.getConn()
       .prepare(
@@ -386,6 +444,7 @@ export class DatabaseService {
     plaintextPassword: string,
     notes = ''
   ): VaultDisplayEntry {
+    this.requireVaultUnlocked();
     const now = Date.now();
     const cipherPayload = this.encryptSecret(plaintextPassword);
     const res = this.getConn()
@@ -406,6 +465,7 @@ export class DatabaseService {
   }
 
   revealVaultPassword(id: number): string {
+    this.requireVaultUnlocked();
     const row = this.getConn()
       .prepare('SELECT encrypted_password FROM vault_entries WHERE id = ?')
       .get(id) as { encrypted_password: string } | undefined;
@@ -416,6 +476,7 @@ export class DatabaseService {
   }
 
   deleteVaultEntry(id: number): void {
+    this.requireVaultUnlocked();
     this.getConn().prepare('DELETE FROM vault_entries WHERE id = ?').run(id);
   }
 

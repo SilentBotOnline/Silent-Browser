@@ -2863,9 +2863,14 @@ if ($action === 'sync_push') {
                 continue;
             }
             $url = substr((string)$it['url'], 0, 2048);
-            $cid = substr((string)($it['client_item_id'] ?? $it['id'] ?? md5($url)), 0, 128);
             $rawType = (string)($it['item_type'] ?? $it['type'] ?? 'bookmark');
             $type = in_array($rawType, ['bookmark', 'history', 'tab', 'reading_list', 'note'], true) ? $rawType : 'bookmark';
+            // A URL can legitimately exist as both a bookmark and history
+            // entry. Include the normalized type in the fallback key so those
+            // records cannot collide on the unique (user_id, client_item_id)
+            // constraint when clients omit an id.
+            $fallbackClientId = md5($type . ':' . $url);
+            $cid = substr((string)($it['client_item_id'] ?? $it['id'] ?? $fallbackClientId), 0, 128);
             $title = substr((string)($it['title'] ?? $url), 0, 500);
             $folder = substr((string)($it['folder'] ?? 'Favorites'), 0, 160);
             $tsMs = (int)($it['client_timestamp'] ?? (time() * 1000));

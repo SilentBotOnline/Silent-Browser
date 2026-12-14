@@ -377,6 +377,7 @@ export class BrowserTabManager {
     const def = this.getDefaultProfileSnapshot();
     const activeProfileId = activeTab?.state.profileId || def.profileId;
     const activeProfile = this.dbService.getIsolatedProfile(activeProfileId);
+    const activeIncognito = activeTab?.state.isIncognito ?? settings.alwaysIncognito;
 
     // If navigating from Silent Home or a blank New Tab, keep Silent Home pinned and spawn a brand-new tab
     if (!activeTab || activeTab.state.isHome || activeTab.state.id === SILENT_HOME_TAB_ID || activeTab.state.url === 'silent://home') {
@@ -390,7 +391,7 @@ export class BrowserTabManager {
           isLoading: true,
           canGoBack: false,
           canGoForward: false,
-          isIncognito: settings.alwaysIncognito,
+          isIncognito: activeIncognito,
           faviconUrl: null,
           routedEngineId: resolution.routedEngineId,
           routedEngineName: resolution.routedEngineName,
@@ -474,15 +475,21 @@ export class BrowserTabManager {
     }
     this.tabs = [];
 
-    const persistentSession = session.fromPartition('persist:silent-session');
-    const incognitoSession = session.fromPartition('silent-incognito');
+    // Clear every profile partition, not only the default pair. A profile can
+    // have no open tabs and still retain cookies, local storage, and cache.
+    const partitions = new Set<string>(['persist:silent-session', 'silent-incognito']);
+    for (const profile of this.dbService.listIsolatedProfiles()) {
+      const profileId = profile.id || 'default';
+      partitions.add(profileId === 'default' ? 'persist:silent-session' : `persist:profile-${profileId}`);
+      partitions.add(profileId === 'default' ? 'silent-incognito' : `silent-incognito-${profileId}`);
+    }
 
-    await Promise.all([
-      persistentSession.clearStorageData(),
-      persistentSession.clearCache(),
-      incognitoSession.clearStorageData(),
-      incognitoSession.clearCache(),
-    ]);
+    await Promise.all(
+      Array.from(partitions).flatMap((partition) => {
+        const targetSession = session.fromPartition(partition);
+        return [targetSession.clearStorageData(), targetSession.clearCache()];
+      })
+    );
 
     this.dbService.purgeAllBrowsingData();
     this.privacyService.resetStats();

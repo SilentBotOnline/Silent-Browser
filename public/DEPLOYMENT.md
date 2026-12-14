@@ -2,8 +2,8 @@
 
 **Publisher:** Silent Bot LLC  
 **Production Target:** `https://browser.silentbot.online/`  
-**Android Package:** `com.aistudio.silentbrowser.xkpztv` (version is supplied by the reviewed Gradle release configuration)  
-**Windows Desktop (`x64`, `ia32`, `arm64`):** `SilentBrowser-Setup-0.8.0-{x64,ia32,arm64}.exe` and `SilentBrowser-Portable-0.8.0-{x64,ia32,arm64}.exe`  
+**Android Package:** `com.aistudio.silentbrowser.xkpztv` (the source currently declares `versionName 30.0` / `versionCode 30`; reconcile this with the live `0.8.0` / code `16` manifest before release)<br>
+**Windows Desktop (`x64`, `ia32`, `arm64`):** CI validates `SilentBrowser-Setup-0.8.0-{x64,ia32,arm64}.exe` and `SilentBrowser-Portable-0.8.0-{x64,ia32,arm64}.exe`; only the architectures present in the reviewed, signed release manifest may be published. ARM64 is not currently a live download.<br>
 **Web Portal Release:** `v0.8.0`  
 **Support Contact:** `support@silentbrowser.silentbot.online` | `silentbrowser@silentbot.online` | `+1 (530) 481-6886`
 
