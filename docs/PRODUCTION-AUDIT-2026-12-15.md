@@ -5,7 +5,7 @@ This is the current source-of-truth audit for PR `#16` (`codex/source-sync-0.8.0
 ## Verified repository state
 
 - Repository: `SilentBotOnline/Silent-Browser`
-- Checked-out head: `71f38cf5723853568a4683580cd8cfa84cf7161b`
+- Repaired PR head: `6e1b331aea6e93868ca5de6e44a2344cbc4452af`
 - Branch: `codex/source-sync-0.8.0-20261213`
 - PR: [#16](https://github.com/SilentBotOnline/Silent-Browser/pull/16), open, non-draft, mergeable, not merged
 - Target website: `https://browser.silentbot.online/`
@@ -118,3 +118,4 @@ For each new hostname, copy the same checklist: DNS/TLS, isolated document root,
 - `git diff --check`: PASS.
 - PHP and Java/Gradle local execution: BLOCKED; runtimes are not installed on this machine. CI remains the authoritative Android/PHP build gate.
 - No production deploy, SQL execution, public release publication, PR merge, or secret exposure occurred.
+
