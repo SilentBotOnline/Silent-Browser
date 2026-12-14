@@ -1,0 +1,13 @@
+{
+  "name": "silent-browser-monorepo",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Silent Browser - Zero-Telemetry Privacy Browser",
+  "scripts": {
+    "build": "npm --prefix desktop run build",
+    "dist": "npm --prefix desktop run dist",
+    "test": "npm --prefix desktop test",
+    "typecheck": "npm --prefix desktop run typecheck",
+    "lint": "npm --prefix desktop run typecheck"
+  }
+}

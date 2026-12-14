@@ -1,0 +1,80 @@
+appId: online.silentbot.browser
+productName: Silent Browser
+copyright: Copyright © 2026 Silent Bot LLC
+
+directories:
+  output: release
+  buildResources: resources
+
+files:
+  - dist/**/*
+  - package.json
+  - "!src/**"
+  - "!tsconfig*.json"
+  - "!vite.config.ts"
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}"
+  - "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}"
+  - "!**/node_modules/*.d.ts"
+  - "!**/node_modules/.bin"
+  - "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
+  - "!.editorconfig"
+  - "!**/._*"
+  - "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}"
+  - "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}"
+  - "!**/{appveyor.yml,.travis.yml,circle.yml}"
+  - "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}"
+
+asar: true
+asarUnpack:
+  - "**/better-sqlite3/**"
+  - "**/*.node"
+
+extraResources:
+  - from: resources
+    to: resources
+    filter:
+      - "**/*"
+
+# Electron 34 supports ia32 (Windows 32-bit), x64, and ARM64 targets.
+# Keep the Electron major pinned below 44 while ia32 is a release requirement.
+win:
+  icon: resources/icon.ico
+  publisherName: Silent Bot LLC
+  verifyUpdateCodeSignature: false
+  requestedExecutionLevel: asInvoker
+  artifactName: SilentBrowser-${version}-${arch}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - ia32
+        - arm64
+    - target: portable
+      arch:
+        - x64
+        - ia32
+        - arm64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Silent Browser
+  uninstallDisplayName: Silent Browser (Zero-Telemetry)
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: SilentBrowser-Setup-${version}-${arch}.${ext}
+
+portable:
+  artifactName: SilentBrowser-Portable-${version}-${arch}.${ext}
+  unpackDirName: SilentBrowserPortable
+
+publish:
+  provider: generic
+  url: https://browser.silentbot.online/releases/

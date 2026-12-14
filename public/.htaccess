@@ -1,0 +1,109 @@
+# ==============================================================================
+# Silent Browser — Production Web Portal & API Rules (Apache / LiteSpeed)
+# Domain: https://browser.silentbot.online/
+# ==============================================================================
+
+Options -Indexes -MultiViews
+ServerSignature Off
+DirectoryIndex index.php index.html
+
+# 1. Enforce proper MIME types for UI assets, discovery files, and installers
+<IfModule mod_mime.c>
+    AddType image/svg+xml .svg .svgz
+    AddType image/x-icon .ico
+    AddType image/png .png
+    AddType image/webp .webp
+    AddType application/manifest+json .webmanifest
+    AddType font/woff2 .woff2
+    AddType text/css .css
+    AddType application/javascript .js
+    AddType application/json .json
+    AddType text/markdown .md
+    AddType text/plain .txt
+    AddType application/xml .xml
+    AddType application/vnd.android.package-archive .apk
+    AddType application/octet-stream .exe
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # 2. Force HTTPS behind Hostinger reverse proxy & Cloudflare (preserve POST bodies)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteCond %{HTTP:CF-Visitor} !https [NC]
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # 3. Forward Authorization Bearer headers to PHP on Hostinger LiteSpeed/FastCGI
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # 4. Block hidden dotfiles/directories except .well-known BEFORE file pass-through
+    RewriteRule ^\.(?!well-known/) - [F,L]
+
+    # 5. Block internal workspace attachment artifacts from public web access
+    RewriteRule ^assets/aistudio/ - [F,L]
+
+    # 6. Allow /.well-known/ discovery files (MCP server-card.json, security.txt)
+    RewriteRule ^\.well-known/ - [L]
+
+    # 7. Route direct /index.html requests through index.php for Link & Markdown headers
+    RewriteRule ^index\.html$ index.php [L]
+
+    # 8. Clean extensionless routes for Webhooks, QR Sync Relay, API, and Search (preserves POST & query strings)
+    RewriteRule ^webhooks/?$ webhooks.php [L,QSA]
+    # Keep the physical PHP endpoint out of the extensionless relay route.
+    # The boundary is intentional: /api/sync.php must execute the endpoint so
+    # its JSON action can be read, while /api/sync/<route> may still be routed.
+    RewriteRule ^api/sync\.php$ - [L]
+    RewriteRule ^api/sync(?:/(.*))?/?$ api/sync.php?route=$1 [L,QSA]
+    RewriteRule ^api/?$ api.php [L,QSA]
+    RewriteRule ^search/?$ search.php [L,QSA]
+
+    # 9. Serve existing CSS, JS, images, icons, releases, and PHP endpoints directly
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+</IfModule>
+
+# 10. Security headers and production Cache-Control policies
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://browser.silentbot.online https://api.github.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://browser.silentbot.online"
+    Header always merge Vary "Accept"
+
+    <FilesMatch "(?i)\.(css|js|svg|ico|png|webp|woff2|webmanifest)$">
+        Header set Cache-Control "public, max-age=86400, must-revalidate"
+    </FilesMatch>
+
+    <FilesMatch "(?i)\.(html|php)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
+
+# 11. Block direct HTTP access to secrets, keystores, SQL dumps, archives, and build configs
+<FilesMatch "(?i)^(\.env(\..+)?|\.git.*|db\.sql|deployment\.md|readme\.md|local\.properties|composer\.(json|lock)|package(-lock)?\.json|tsconfig\.json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "(?i)\.(keystore|jks|zip|sql|ps1|sh|log|kts|gradle|properties|bak)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

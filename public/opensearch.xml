@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>Silent Search</ShortName>
+  <Description>Silent Browser Private Multi-Engine Search</Description>
+  <Tags>privacy security silent stealth search</Tags>
+  <Contact>silentbrowser@silentbot.online</Contact>
+  <Url type="text/html" template="https://browser.silentbot.online/search.php?q={searchTerms}&amp;engine=silent"/>
+  <Url type="application/x-suggestions+json" template="https://duckduckgo.com/ac/?q={searchTerms}&amp;type=list"/>
+  <Image height="32" width="32" type="image/png">https://browser.silentbot.online/assets/brand/icons/favicon/favicon-32.png</Image>
+</OpenSearchDescription>

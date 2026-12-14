@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Silent Browser | Silent Bot LLC</title>
+  <meta name="description" content="Silent Browser Privacy Policy: local storage & AES-256-GCM encryption, outbound DNT: 1 / Sec-GPC: 1 headers, and scoped disclosure of optional sync and search requests." />
+  <meta name="theme-color" content="#08783A" />
+  <link rel="canonical" href="https://browser.silentbot.online/privacy.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/icons/favicon/favicon.svg?v=20261128" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/icons/favicon/favicon-32.png?v=20261128" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/icons/favicon/favicon-16.png?v=20261128" />
+  <link rel="icon" href="/assets/brand/icons/favicon/favicon.ico?v=20261128" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/icons/apple/apple-touch-icon.png?v=20261128" />
+  <link rel="manifest" href="/assets/brand/manifest.webmanifest?v=20261128" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/design-system.css?v=0.0.8-20261204" />
+  <script src="/js/theme.js?v=0.0.8-20261204"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/assets/brand/logo/silent-browsers-emblem-transparent-256.png?v=20261128" alt="Silent Browser official logo" />
+        <div>
+          <div class="brand-title">SILENT BROWSER</div>
+          <div class="brand-sub mono">v0.0.8 · ANDROID v16.0 (BUILD 16) · SILENT BOT LLC</div>
+        </div>
+      </a>
+      <div class="header-actions">
+        <button id="theme-toggle-btn" class="theme-toggle" data-theme-toggle type="button" aria-label="Toggle White or Black Theme">
+          <span class="icon theme-icon-moon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span>
+          <span class="icon theme-icon-sun" style="display: none;" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg></span>
+          <span id="theme-toggle-label" data-theme-label>Black Theme</span>
+        </button>
+        <button id="menu-toggle-btn" class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">Menu</button>
+      </div>
+      <div id="primary-navigation" class="nav-wrap">
+        <nav class="primary-nav" aria-label="Main navigation">
+          <a href="/">Home</a>
+          <a href="/#live-feed">Daily Feed</a>
+          <a href="/#downloads">Releases</a>
+          <a href="/about.html">About</a>
+          <a class="active" href="/privacy.html">Privacy</a>
+          <a href="/terms.html">Terms</a>
+          <a href="/contact.html">Contact</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" style="max-width: 900px; padding-top: 40px; padding-bottom: 56px;">
+    <span class="section-tag mono">Legal &amp; Security</span>
+    <h1 class="section-heading" style="font-size: clamp(28px, 4vw, 38px); margin-bottom: 10px;">Privacy Policy</h1>
+    <p class="section-intro">
+      Effective Date: November 25, 2026 &middot; Published by <strong>Silent Bot LLC</strong> &middot; Designed for minimal data exposure and user-controlled local storage.
+    </p>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2 style="font-size: 19px; color: var(--brand); margin-bottom: 10px;">1. No Advertising Telemetry or Behavioral Profiling</h2>
+      <p style="margin-bottom: 12px;">
+        Silent Browser does not sell user browsing history, collect behavioral advertising profiles, or bundle third-party ad-measurement SDKs.
+      </p>
+      <ul>
+        <li>Ad, tracker, and phishing domain checks run locally on your device.</li>
+        <li>Theme selection, shield preferences, and sync conflict decisions stay local unless you explicitly sign in to optional Cloud Sync.</li>
+        <li>Live Tech News &amp; Trending GitHub dashboard cards fetch public article metadata only when displaying the home discovery feed.</li>
+      </ul>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2 style="font-size: 19px; color: var(--brand); margin-bottom: 10px;">2. On-Device Storage &amp; Encryption</h2>
+      <p style="margin-bottom: 12px;">
+        Browsing state—including bookmarks, history records, downloaded file metadata, and credential vault entries—is stored locally on your device.
+      </p>
+      <p>
+        On Windows, local configuration data resides under <code>%LocalAppData%\SilentBrowser</code>. On Android, records reside in Room SQLite with passwords encrypted via Android Keystore AES-256-GCM.
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2 style="font-size: 19px; color: var(--brand); margin-bottom: 10px;">3. Outbound Privacy Headers &amp; External Services</h2>
+      <p>
+        When enabled, Silent Browser attaches <code>Sec-GPC: 1</code> and <code>DNT: 1</code> headers to outbound web requests. Queries submitted to external search engines (DuckDuckGo, Brave Search, Startpage, Ecosia, etc.) or visited websites are subject to those destination services' policies.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size: 19px; color: var(--brand); margin-bottom: 10px;">4. Contact Regarding Privacy</h2>
+      <p style="margin-bottom: 16px;">
+        For privacy inquiries or security disclosures, contact Silent Bot LLC at <a href="mailto:silentbrowser@silentbot.online">silentbrowser@silentbot.online</a> or visit our Contact page.
+      </p>
+      <a href="/contact.html" class="btn btn-secondary btn-sm">Contact Privacy Team</a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2023–2026 Silent Bot LLC &middot; Silent Browser</div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

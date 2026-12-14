@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api.php
+Disallow: /search.php
+Disallow: /webhooks.php
+Disallow: /assets/aistudio/
+Content-Signal: search=yes, ai-train=no
+
+Sitemap: https://browser.silentbot.online/sitemap.xml
