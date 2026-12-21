@@ -1,0 +1,154 @@
+name: Silent Browser Android and Portal CI/Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-verify-and-package:
+    name: Test, Lint, and Package Android Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/silent-browser-source"
+          rm -rf "$source_dir"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch "$SOURCE_REF" "$repo" "$source_dir"
+          shopt -s dotglob
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+          rm -rf "$GITHUB_WORKSPACE/.git"
+
+      - name: Verify runner toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          node --version
+          npm --version
+          command -v java
+          command -v node
+
+      - name: Run unit and Robolectric tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+
+      - name: Run Android release lint
+        run: ./gradlew :app:lintRelease --stacktrace --no-daemon
+
+      - name: Decode upload keystore when release secrets exist
+        id: keystore
+        shell: bash
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed release APK and AAB when signing is configured
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/
+          cp app/build/outputs/bundle/release/*.aab dist/
+          sha256sum dist/* > dist/SHA256SUMS-android.txt
+
+      - name: Verify debug APK and portal package when signing is not configured
+        if: steps.keystore.outputs.signed != 'true'
+        run: |
+          set -euo pipefail
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+          bash ops/production/package-website.sh "${GITHUB_SHA::8}" dist
+          cp app/build/outputs/apk/debug/*.apk dist/
+          sha256sum dist/* > dist/SHA256SUMS-ci.txt
+
+      - name: Print verified Android outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find dist -maxdepth 1 -type f -print -exec sha256sum {} \;
+          echo "PASS: Android outputs verified locally."
+          echo "Artifacts are not published by pull-request CI; protected signing and release publication remain separate gates."
+
+  web-portal-validate:
+    name: Validate Web Portal Assets and Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/silent-browser-source-web"
+          rm -rf "$source_dir"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone --no-tags --filter=blob:none --branch "$SOURCE_REF" "$repo" "$source_dir"
+          shopt -s dotglob
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+          rm -rf "$GITHUB_WORKSPACE/.git"
+
+      - name: Verify runner toolchain
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+
+      - name: Syntax check web portal JavaScript
+        run: |
+          set -euo pipefail
+          node --check public/app.js
+          node --check public/js/theme.js
+          node --check public/sw.js
+
+      - name: Run desktop and web theme-sync tests
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+
+      - name: Package portal archive and print checksum
+        run: |
+          set -euo pipefail
+          bash ops/production/package-website.sh "ci-${GITHUB_RUN_NUMBER:-local}" /tmp/portal-out
+          find /tmp/portal-out -maxdepth 2 -type f -print -exec sha256sum {} \;

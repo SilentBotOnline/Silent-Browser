@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Silent Browser</string>
+    <string name="author_name">Silentbot.online</string>
+    <string name="publish_domain">browser.silentbot.online</string>
+    <string name="app_version">1.0.0 Production</string>
+    <string name="contact_email">silentbrowser@silentbot.online</string>
+    <string name="contact_phone">+15304816886</string>
+    <string name="reference_domain">silentbrowser.silentbot.online</string>
+</resources>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <shortName>@SHORT_NAME@</shortName>
+  <fullName>@PRODUCT_NAME@</fullName>
+  <version>@APP_VERSION@</version>
+  <installerFilename>SilentBrowser-Setup-@APP_VERSION@-@ARCH@.exe</installerFilename>
+  <vendor>@PUBLISHER@</vendor>
+  <appId>@APP_ID@</appId>
+  <defaultLanguage>en</defaultLanguage>
+  <platform>windows-x64</platform>
+  <requireInstallationByRootUser>0</requireInstallationByRootUser>
+  <enableTimestamp>1</enableTimestamp>
+  <outputDirectory>@OUTPUT_DIR@</outputDirectory>
+  <stagingDirectory>@STAGING_DIR@</stagingDirectory>
+  <licenseFile>@LICENSE_PATH@</licenseFile>
+  <windowsExecutableIcon>@ICON_PATH@</windowsExecutableIcon>
+  <uninstallerDirectory>${installdir}</uninstallerDirectory>
+  <defaultInstallationDirectory>${windows_folder_local_appdata}\Programs\@PRODUCT_NAME@</defaultInstallationDirectory>
+
+  <componentList>
+    <component>
+      <name>default</name>
+      <description>@PRODUCT_NAME@ Core Runtime &amp; Privacy Engine</description>
+      <canBeEdited>0</canBeEdited>
+      <selected>1</selected>
+      <show>1</show>
+      <folderList>
+        <folder>
+          <name>programfiles</name>
+          <destination>${installdir}</destination>
+          <distributionFileList>
+            <distributionDirectory>
+              <origin>@STAGING_DIR@/app</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>@STAGING_DIR@/resources</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>@STAGING_DIR@/licenses</origin>
+            </distributionDirectory>
+            <distributionDirectory>
+              <origin>@STAGING_DIR@/docs</origin>
+            </distributionDirectory>
+          </distributionFileList>
+        </folder>
+      </folderList>
+      <startMenuShortcutList>
+        <startMenuShortcut>
+          <comment>Launch @PRODUCT_NAME@</comment>
+          <name>@PRODUCT_NAME@</name>
+          <runAsAdmin>0</runAsAdmin>
+          <windowsExec>${installdir}/Silent Browser.exe</windowsExec>
+          <windowsExecArgs></windowsExecArgs>
+          <windowsIcon>@ICON_PATH@</windowsIcon>
+        </startMenuShortcut>
+      </startMenuShortcutList>
+      <desktopShortcutList>
+        <shortcut>
+          <comment>Launch @PRODUCT_NAME@</comment>
+          <name>@PRODUCT_NAME@</name>
+          <windowsExec>${installdir}/Silent Browser.exe</windowsExec>
+          <windowsExecArgs></windowsExecArgs>
+          <windowsIcon>@ICON_PATH@</windowsIcon>
+        </shortcut>
+      </desktopShortcutList>
+    </component>
+  </componentList>
+</project>

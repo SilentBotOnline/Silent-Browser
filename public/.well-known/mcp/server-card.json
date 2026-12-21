@@ -1,0 +1,68 @@
+{
+  "$schema": "https://spec.modelcontextprotocol.io/schema/server-card.json",
+  "name": "Silent Browser WebMCP Gateway",
+  "version": "0.0.8",
+  "description": "Production WebMCP interface for Silent Browser by Silent Bot LLC. Provides privacy-hardened multi-engine search routing, live paginated tech news & trending GitHub feed, verified release metadata, and active relay directory queries.",
+  "endpoint": "https://browser.silentbot.online/api.php?action=mcp",
+  "capabilities": {
+    "tools": true,
+    "resources": true,
+    "prompts": false,
+    "logging": false
+  },
+  "tools": [
+    {
+      "name": "search_silent_browser",
+      "description": "Route a search query through the Silent Multi-Engine search gateway.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "The search query keywords" },
+          "engine": {
+            "type": "string",
+            "enum": ["silent", "duckduckgo", "brave", "startpage", "mojeek", "google", "yahoo", "bing", "ecosia"],
+            "default": "silent"
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "get_live_feed",
+      "description": "Fetch paginated daily tech news, trending GitHub repositories, and web highlights with proportional thumbnails.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": { "type": "string", "enum": ["all", "news", "github", "highlights"], "default": "all" },
+          "category": { "type": "string", "enum": ["all", "news", "github", "highlights"], "default": "all" },
+          "page": { "type": "integer", "minimum": 1, "default": 1 },
+          "per_page": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 }
+        }
+      }
+    },
+    {
+      "name": "get_release_info",
+      "description": "Retrieve release status, SHA-256 checksums, and production package metadata across platforms.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "platform": { "type": "string", "enum": ["android", "windows", "macos", "ios", "other", "all"], "default": "all" }
+        }
+      }
+    },
+    {
+      "name": "check_relay_nodes",
+      "description": "List configured relay directory entries and reported status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "contact": {
+    "name": "Silent Bot LLC Engineering",
+    "email": "silentbrowser@silentbot.online",
+    "telephone": "+1-530-481-6886",
+    "url": "https://browser.silentbot.online/contact.html"
+  }
+}
