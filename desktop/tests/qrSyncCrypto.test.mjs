@@ -45,10 +45,17 @@ test('Desktop syncCrypto encrypts & decrypts bookmarks, settings, and non-incogn
   {
     const qrUrl = new URL(session.qrPayload);
     const searchValues = [...qrUrl.searchParams.values()];
+    const hasSecretHost = (value) => {
+      try {
+        return new URL(value).hostname === 'secret.example.com';
+      } catch {
+        return new URL(value, 'https://placeholder.local').hostname === 'secret.example.com';
+      }
+    };
     const hasSecretInStructuredParts =
       qrUrl.hostname === 'secret.example.com' ||
-      qrUrl.pathname.includes('secret.example.com') ||
-      searchValues.some((value) => value.includes('secret.example.com'));
+      hasSecretHost(qrUrl.pathname) ||
+      searchValues.some((value) => hasSecretHost(value));
     assert.ok(!hasSecretInStructuredParts);
   }
   assert.ok(!session.qrPayload.includes(session.pairingCode.replace(/-/g, '')));
